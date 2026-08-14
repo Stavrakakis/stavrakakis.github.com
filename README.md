@@ -3,8 +3,8 @@
 A boids flocking simulation. Live at [stavrakakis.github.io](https://stavrakakis.github.io/).
 
 `index.html` is the whole thing: one file, no dependencies, no build step, no
-external requests. Open it locally and it runs. The Inter subset behind the
-label is embedded as a data URI (SIL Open Font License 1.1).
+external requests. Open it locally and it runs. The Noto Sans subset behind
+the label is embedded as a data URI (SIL Open Font License 1.1).
 
 ## What it does
 
