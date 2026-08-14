@@ -11,6 +11,28 @@
     background: #0e0e0d; /* mirrors CONFIG.background, for the pre-paint frame */
     overflow: hidden;
   }
+  /* Inter, subset to just the glyphs in "Boids" (1.5 kB) and embedded, so the
+     page stays a single file with no external requests. SIL Open Font License
+     1.1. The subset holds B, o, i, d, s only: do not change the label text or
+     case-transform it, the glyphs are not there. */
+  @font-face {
+    font-family: 'Inter';
+    font-style: normal;
+    font-weight: 500;
+    src: url(data:font/woff2;base64,d09GMgABAAAAAAXMABAAAAAACngAAAVvAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGhwbggAcgRIGYD9TVEFUWgBcEQgKhlCFYgsYAAE2AiQDLAQgBYRkByAMBxveCMgEAv7btHnLQslCpMaJUTHfiAsRxyJWqKr/+gXORNBoTG2BhWolgaqQNaZK9/NXvAIOUAGh29yEngNhgEnIGUPCu520C9QFcP8GIwAjTEIiqwUaulqLjgZ8V4WZZCGHRcSlMbi01VbLixU2Sw1qri121BeQS0V/D83yJwqkGoutHhPGAc2SwoL1l/FDjwBYo0fq4K+BLirRoQMPhe86sUIsJlEroZkO62nqEB0BSkCTQDEUj2KYetVQElCJcsB09QEoIJs9uN5ZZ8PcWO+s40WHme4DpllA6B0axvJyt2m6r9X5/s9a4BeXyx9Gg3vQ4BSafbVjxa9oQTtBfkinttle0kN2SrsLaIdzkoT8IZKvF3t9C3VGSmp8KncwY+9x5/9eiFn/nrTBJHZb5ALts3ozxiVAde5jjh6J1NBobxNT0Qc3V1Q6hEBUOYprhYpEf0zo0ByYxSJ4WwXaJCaIX8O1kpi29URHGwVo7YNMFAds/AU6zIRQRhUN2H1Dnhs+1PeV77Zvl2+bb5NvfcU5uL9A+HwEsoFMmXSj0KSbDzcd8KQyWHk8U9LQUPXtsiLLRp0i64x9FOW5IDkoaKRsNLYGtAe24C+UTIFMMORI/po0RdjjFQzCgCIyMgpkhJCeR8PIOIER8WhDe+ByjwdXd3caHmdfpcR/+RvC7fUqRkGCDKNPrlvmfVu433nDsNzjGWXQGloVoZzo7s7I+r5XWdbdjcvjMfgZ9PmWfgvXm9kCG+DNyPR4DB0MzMjweoX7jVpr0tPOFRBEKT19GA8o7GHQtS17JtyvG5Y/xfWkfVlOQXwlru457j1n0H945rUlqKr6hrcrWFXffGMuKnNu33Hd8d1G5Y5LVVXXnTtz5qrqh+oe31z1zp7oOUVmtUidO+dDVXXtuT2X+KevKVqjqmpjEQfRPhu0+3GF5Ux9fmiXLS6sZ2CMtDIrb4/dWn3xvapTWfdD9ixvz4uKsLvDcmLPjIhtnRZeFZk3t23hOCb0XfL6smbpwqVW8friRZVdYZG5/Y3D30X7zHu614Do3LlhE68VuEpDzjicwSdcRYXFLot6qr4h+Ky7gg0F7xZQZdr59Wq35sQpt/z16p27vl7tlk+dcGu+Xr3zavmCavVMdY16bkF1uWV+tXq2tlo9M7+agabWG+EtS3qXPBpuyuhMLa7uzJo9OS48Mej68O39N29tKWvYeDdlbuvx8OpOU8qD4TEVWaW5rclzpiaF5fY5P2Rb/40bneWOHY+yyP3i+fPPa+c3D7s2dPCx4UO3Dhm+hSCn37Sk2MlTkmKnTUuOnTI5ORZpMDKgQ/mXoAM7tAXESl3AA3tgSOHnjf6FgTN/02v0GV183LR4jT1x51+//1fW55j+w4uWka4kXfiN9nX89fvv3/c5pr9B32vQqiJKG8xB+WeKJJkWSWaD7KFITqREGkx3HCZF6l+MOwcw1MACjDQ+UbMUCtcEcOqC52U/un6NGOw7Bc+LAKdEgMCpYTTP5svZTi2T2eHU8TwLHAFMJmGIEBgJQZUTtJOdU3meV53T0GNKqKhWqQlGuRc/SQN1FFNPNA6KqaWKUsYxkUYcJJqIATzcTCpVtGEhHsvDdJmTOjKxUEUFlTj0sQ4asTOdMdT+DTRioZ5yGqjHqWHEDrdjYTQN2KggGl5uwcaoRjkjzvYH8PH1mJnIaMYylnHMoIIqHIxisho4kSmUMpaSOQW2LoVU4kllRvPKlLUrcFJLMTY02Myhk2hsxTbJWjPj8Z9OxkwalVgwVzwsCRsNVGOhtGAiGMPSYLIr2zEzdJloMhMrcVLCaEq3hMcUbKvDzhg02jAP+0QEu9r/J9iJ0v+K8C08I68EAAA=) format('woff2');
+  }
+  #title {
+    position: fixed;
+    top: 20px;
+    left: 24px;
+    font: 500 15px/1 Inter, system-ui, sans-serif;
+    letter-spacing: 0.18em;
+    color: #e8e3d9;
+    opacity: 0.5;
+    /* Never swallow a click: the canvas underneath needs it to drop food. */
+    pointer-events: none;
+    user-select: none;
+  }
   canvas {
     display: block;
   }
@@ -18,6 +40,7 @@
 </head>
 <body>
 <canvas id="stage"></canvas>
+<div id="title">Boids</div>
 <script>
 'use strict';
 
@@ -65,18 +88,15 @@ const CONFIG = {
   bankReturn: 0.01,    // pull back towards level; 1/this is the arc length in
                        // steps, so 0.01 gives arcs of roughly 1.7 seconds
 
-  boidLength: 11,      // longer and narrower than a classic arrowhead: reads
-  boidWidth: 2.6,      // as a sharp dart, and holds a cleaner line in a trail
+  // Starling silhouette: pointed head, wings swept back to a tip, short tail.
+  bodyLength: 12,      // nose to tail
+  wingSpan: 5.2,       // half-span, wings at full stretch
+  flapDepth: 0.34,     // how far the span narrows at the top of a flap
+  flapRate: 0.35,      // radians per step, so a little over three flaps a second
   colour: '#e8e3d9',   // chalky off-white
   background: '#0e0e0d',
-  clearAlpha: 1,       // 1 clears the frame outright. Below 1 smears the whole
-                       // canvas, which looked like sperm. Don't.
-
-  // Trails are per bird and a fixed short length, drawn fresh each frame from
-  // recorded path history, so they curve with the flight and never persist.
-  trailPoints: 10,     // frames of history behind each bird
-  trailOpacity: 0.45,  // alpha of the freshest segment, fading to nothing
-  trailWidth: 1.3,
+  clearAlpha: 1,       // Full clear every frame. Anything less leaves tails,
+                       // and tails make these look like sperm. Don't.
 };
 
 // `step` is measured in 60 Hz frames, so seconds convert straight to steps.
@@ -138,11 +158,10 @@ function seed() {
       // ratio, so the opening seconds look like the steady state.
       exploring,
       explore: exploring ? 1 : 0,
-      // Ring buffer of recent positions, preallocated. Fixed length, so the
-      // trail can neither grow nor outlive the frame it's drawn in.
-      trail: new Float32Array(CONFIG.trailPoints * 2),
-      trailHead: 0,
-      trailFilled: 0,
+      // Wingbeat: its own phase and a slightly different rate per bird, so the
+      // flock never flaps in unison.
+      flap: Math.random() * Math.PI * 2,
+      flapRate: CONFIG.flapRate * (0.9 + Math.random() * 0.2),
     });
   }
 }
@@ -324,10 +343,8 @@ function update(step) {
     if (b.y < 0) b.y += height;
     else if (b.y >= height) b.y -= height;
 
-    b.trail[b.trailHead * 2] = b.x;
-    b.trail[b.trailHead * 2 + 1] = b.y;
-    b.trailHead = (b.trailHead + 1) % CONFIG.trailPoints;
-    if (b.trailFilled < CONFIG.trailPoints) b.trailFilled++;
+    b.flap += b.flapRate * step;
+    if (b.flap > Math.PI * 2) b.flap -= Math.PI * 2;
   }
 
   // Clear finished pellets once every bird has had its go at them this step.
@@ -346,65 +363,48 @@ function rgba(hex, alpha) {
 
 const clearFill = rgba(CONFIG.background, CONFIG.clearAlpha);
 
-// One colour per segment age, built once. The freshest segment is brightest and
-// the oldest fades out, which is what makes a trail read as a direction.
-const trailColours = [];
-for (let age = 1; age < CONFIG.trailPoints; age++) {
-  trailColours[age] = rgba(
-    CONFIG.colour,
-    (CONFIG.trailOpacity * (1 - (age - 1) / (CONFIG.trailPoints - 1))).toFixed(3));
-}
-
-// A trail segment longer than this means the bird wrapped around an edge, and
-// joining those two points would draw a line straight across the canvas.
-const maxSegment = CONFIG.maxSpeed * 4;
-
-// Trails are drawn batched by age rather than per bird: one path per age band
-// holds that segment for the whole flock, so the fade costs 9 strokes a frame
-// instead of 1350.
-function drawTrails() {
-  ctx.lineWidth = CONFIG.trailWidth;
-  ctx.lineCap = 'round';
-  const n = CONFIG.trailPoints;
-
-  for (let age = 1; age < n; age++) {
-    ctx.strokeStyle = trailColours[age];
-    ctx.beginPath();
-    for (const b of boids) {
-      if (b.trailFilled < age + 1) continue;
-      const newer = (b.trailHead - age + n) % n;
-      const older = (b.trailHead - age - 1 + n) % n;
-      const x0 = b.trail[newer * 2], y0 = b.trail[newer * 2 + 1];
-      const x1 = b.trail[older * 2], y1 = b.trail[older * 2 + 1];
-      if (Math.abs(x0 - x1) > maxSegment || Math.abs(y0 - y1) > maxSegment) continue;
-      ctx.moveTo(x1, y1);
-      ctx.lineTo(x0, y0);
-    }
-    ctx.stroke();
-  }
-}
+// Silhouette measured along the bird's own axes. Forward offsets are fixed
+// multiples of body length; lateral ones are multiples of the current span, so
+// the whole outline narrows and widens with the wingbeat.
+const F_NOSE = 0.55, F_LEAD = 0.34, F_TIP = -0.02, F_TRAIL = -0.22, F_TAIL = -0.45;
+const L_LEAD = 0.35, L_TRAIL = 0.55;
 
 function draw() {
   ctx.fillStyle = clearFill;
   ctx.fillRect(0, 0, width, height);
 
-  drawTrails();
-
-  const nose = CONFIG.boidLength;
-  const tail = CONFIG.boidLength * 0.35;
-  const side = CONFIG.boidWidth;
+  const L = CONFIG.bodyLength;
+  const fNose = F_NOSE * L, fLead = F_LEAD * L, fTip = F_TIP * L,
+        fTrail = F_TRAIL * L, fTail = F_TAIL * L;
 
   ctx.fillStyle = CONFIG.colour;
   for (const b of boids) {
-    const angle = Math.atan2(b.vy, b.vx);
-    const cos = Math.cos(angle);
-    const sin = Math.sin(angle);
+    const speed = Math.hypot(b.vx, b.vy);
+    const cos = b.vx / speed, sin = b.vy / speed;
+
+    // Seen from above, a wingbeat mostly changes how wide the bird looks: wings
+    // at full stretch are broad, wings mid-beat are narrow. So the span is what
+    // oscillates, and nothing has to move out of the plane.
+    const span = CONFIG.wingSpan *
+      (1 - CONFIG.flapDepth * (0.5 + 0.5 * Math.sin(b.flap)));
+    const lLead = L_LEAD * span, lTrail = L_TRAIL * span;
 
     ctx.beginPath();
-    ctx.moveTo(b.x + cos * nose, b.y + sin * nose);
-    ctx.lineTo(b.x - cos * tail - sin * side, b.y - sin * tail + cos * side);
-    ctx.lineTo(b.x - cos * tail + sin * side, b.y - sin * tail - cos * side);
-    ctx.closePath();
+    // Nose, out along the left leading edge to the wingtip, back along the
+    // swept trailing edge to the tail, then the mirror image for the right.
+    ctx.moveTo(b.x + cos * fNose, b.y + sin * fNose);
+    ctx.quadraticCurveTo(
+      b.x + cos * fLead - sin * lLead, b.y + sin * fLead + cos * lLead,
+      b.x + cos * fTip - sin * span, b.y + sin * fTip + cos * span);
+    ctx.quadraticCurveTo(
+      b.x + cos * fTrail - sin * lTrail, b.y + sin * fTrail + cos * lTrail,
+      b.x + cos * fTail, b.y + sin * fTail);
+    ctx.quadraticCurveTo(
+      b.x + cos * fTrail + sin * lTrail, b.y + sin * fTrail - cos * lTrail,
+      b.x + cos * fTip + sin * span, b.y + sin * fTip - cos * span);
+    ctx.quadraticCurveTo(
+      b.x + cos * fLead + sin * lLead, b.y + sin * fLead - cos * lLead,
+      b.x + cos * fNose, b.y + sin * fNose);
     ctx.fill();
   }
 
