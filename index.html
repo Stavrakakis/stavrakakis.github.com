@@ -89,11 +89,24 @@ const CONFIG = {
   bankReturn: 0.01,    // pull back towards level; 1/this is the arc length in
                        // steps, so 0.01 gives arcs of roughly 1.7 seconds
 
-  // Starling silhouette: pointed head, wings swept back to a tip, short tail.
-  bodyLength: 12,      // nose to tail
-  wingSpan: 5.2,       // half-span, wings at full stretch
-  flapDepth: 0.34,     // how far the span narrows at the top of a flap
-  flapRate: 0.35,      // radians per step, so a little over three flaps a second
+  // Two long triangles meeting at a shared nose, tips swept back past the inner
+  // notch so the pair reads as a dart. No body and no tailplane: those are what
+  // made it look like an aeroplane.
+  bodyLength: 13,      // nose to swept tip along the axis
+  wingSpan: 6.4,       // half-span with the wings at full stretch
+  flapDepth: 0.45,     // how far a wing draws in through a beat
+  flapSweep: 0.12,     // how far the tip slides back as it draws in
+  flutter: 0.35,       // radians of phase between the two wings, so the beat
+                       // flutters rather than pulsing symmetrically
+
+  // Starlings fly in bursts: several quick beats, then a glide. Both are set in
+  // mean seconds, and a bird flaps harder when it has somewhere to be.
+  flapRate: 0.42,      // radians per step while flapping
+  flapBurst: 0.8,      // mean seconds of flapping
+  glideSpell: 0.7,     // mean seconds of gliding
+  flapRamp: 0.18,      // seconds to blend between the two
+  flapWhenBusy: 3,     // chance of starting a burst, multiplied, while a bird is
+                       // exploring or inside a pellet's pull
   colour: '#e8e3d9',   // chalky off-white
   background: '#0e0e0d',
   clearAlpha: 1,       // Full clear every frame. Anything less leaves tails,
@@ -142,6 +155,8 @@ function seed() {
   for (let i = 0; i < CONFIG.count; i++) {
     const angle = Math.random() * Math.PI * 2;
     const exploring = Math.random() < exploringFraction();
+    const flapping = Math.random() <
+      CONFIG.flapBurst / (CONFIG.flapBurst + CONFIG.glideSpell);
     // Each bird has its own cruising speed, so the flock has internal pace:
     // some overtake, some fall back, and the shape never settles.
     const cruise = CONFIG.maxSpeed *
@@ -163,6 +178,10 @@ function seed() {
       // flock never flaps in unison.
       flap: Math.random() * Math.PI * 2,
       flapRate: CONFIG.flapRate * (0.9 + Math.random() * 0.2),
+      // Bursts of flapping and glides in between, started already mixed.
+      flapping,
+      flapAmount: flapping ? 1 : 0,
+      nearFood: false,
     });
   }
 }
@@ -195,6 +214,10 @@ function update(step) {
   const pStart = step / (CONFIG.exploreRest * STEPS_PER_SECOND);
   const pStop = step / (CONFIG.exploreBout * STEPS_PER_SECOND);
   const rampRate = step / (CONFIG.exploreRamp * STEPS_PER_SECOND);
+
+  const pGlideEnds = step / (CONFIG.glideSpell * STEPS_PER_SECOND);
+  const pBurstEnds = step / (CONFIG.flapBurst * STEPS_PER_SECOND);
+  const flapRampRate = step / (CONFIG.flapRamp * STEPS_PER_SECOND);
 
   for (let i = 0; i < boids.length; i++) {
     const b = boids[i];
@@ -279,12 +302,14 @@ function update(step) {
       }
     }
 
+    b.nearFood = false;
     for (let k = 0; k < food.length; k++) {
       const p = food[k];
       const dx = p.x - b.x;
       const dy = p.y - b.y;
       const dist = Math.hypot(dx, dy);
       if (dist === 0 || dist > CONFIG.foodRadius) continue;
+      b.nearFood = true;
 
       // Full strength out to the inner edge, then ramping to nothing at the rim,
       // so birds ease into the pull instead of snapping to it at a boundary.
@@ -344,6 +369,24 @@ function update(step) {
     if (b.y < 0) b.y += height;
     else if (b.y >= height) b.y -= height;
 
+    // Flap in bursts, glide in between. A bird with somewhere to be, exploring
+    // or inside a pellet's pull, starts beating sooner.
+    if (b.flapping) {
+      if (Math.random() < pBurstEnds) b.flapping = false;
+    } else {
+      const eager = (b.explore > 0 || b.nearFood) ? CONFIG.flapWhenBusy : 1;
+      if (Math.random() < pGlideEnds * eager) b.flapping = true;
+    }
+
+    const flapTarget = b.flapping ? 1 : 0;
+    if (b.flapAmount < flapTarget) {
+      b.flapAmount = Math.min(flapTarget, b.flapAmount + flapRampRate);
+    } else if (b.flapAmount > flapTarget) {
+      b.flapAmount = Math.max(flapTarget, b.flapAmount - flapRampRate);
+    }
+
+    // The phase keeps running through a glide; only its amplitude is gated, so
+    // a burst picks up mid-stroke instead of always starting from the same pose.
     b.flap += b.flapRate * step;
     if (b.flap > Math.PI * 2) b.flap -= Math.PI * 2;
   }
@@ -364,49 +407,60 @@ function rgba(hex, alpha) {
 
 const clearFill = rgba(CONFIG.background, CONFIG.clearAlpha);
 
-// Silhouette measured along the bird's own axes. Forward offsets are fixed
-// multiples of body length; lateral ones are multiples of the current span, so
-// the whole outline narrows and widens with the wingbeat.
-const F_NOSE = 0.55, F_LEAD = 0.34, F_TIP = -0.02, F_TRAIL = -0.22, F_TAIL = -0.45;
-const L_LEAD = 0.35, L_TRAIL = 0.55;
+// Silhouette landmarks along the bird's own axes, as fractions of body length.
+// Forward is positive; lateral offsets are supplied in pixels at each call.
+// The tips sit well behind the notch, which is what makes the pair a dart: the
+// widest part of the outline is at the very back, not halfway along it.
+const F_NOSE = 0.55;   // shared point at the front
+const F_TIP = -0.45;   // swept wingtip, before any flap sweep
+const F_NOTCH = -0.15; // inner corner on the centreline, ahead of the tips
+
+// Working transform for the bird being drawn. Held in module scope so the
+// helpers below can map its local frame without allocating per point.
+let tx = 0, ty = 0, tcos = 1, tsin = 0;
+
+function frame(b, cos, sin) {
+  tx = b.x; ty = b.y; tcos = cos; tsin = sin;
+}
+// f is forward along the heading, l is out towards the left wing.
+function mv(f, l) { ctx.moveTo(tx + tcos * f - tsin * l, ty + tsin * f + tcos * l); }
+function ln(f, l) { ctx.lineTo(tx + tcos * f - tsin * l, ty + tsin * f + tcos * l); }
+function cv(cf, cl, f, l) {
+  ctx.quadraticCurveTo(
+    tx + tcos * cf - tsin * cl, ty + tsin * cf + tcos * cl,
+    tx + tcos * f - tsin * l, ty + tsin * f + tcos * l);
+}
 
 function draw() {
   ctx.fillStyle = clearFill;
   ctx.fillRect(0, 0, width, height);
 
   const L = CONFIG.bodyLength;
-  const fNose = F_NOSE * L, fLead = F_LEAD * L, fTip = F_TIP * L,
-        fTrail = F_TRAIL * L, fTail = F_TAIL * L;
+  const fNose = F_NOSE * L, fNotch = F_NOTCH * L;
 
   ctx.fillStyle = CONFIG.colour;
   for (const b of boids) {
     const speed = Math.hypot(b.vx, b.vy);
-    const cos = b.vx / speed, sin = b.vy / speed;
+    frame(b, b.vx / speed, b.vy / speed);
 
-    // Seen from above, a wingbeat mostly changes how wide the bird looks: wings
-    // at full stretch are broad, wings mid-beat are narrow. So the span is what
-    // oscillates, and nothing has to move out of the plane.
-    const span = CONFIG.wingSpan *
-      (1 - CONFIG.flapDepth * (0.5 + 0.5 * Math.sin(b.flap)));
-    const lLead = L_LEAD * span, lTrail = L_TRAIL * span;
+    // One triangle per wing. The two run slightly out of phase, so the pair
+    // flutters instead of pulsing like a pair of bellows.
+    for (let side = 1; side >= -1; side -= 2) {
+      // 0 with the wing fully out, 1 at the top of its beat. Pinned at 0 through
+      // a glide, which is what holds the wings still and extended.
+      const beat = (0.5 + 0.5 * Math.sin(b.flap + side * CONFIG.flutter)) *
+                   b.flapAmount;
+      const span = CONFIG.wingSpan * (1 - CONFIG.flapDepth * beat);
+      const fTip = (F_TIP - CONFIG.flapSweep * beat) * L;
 
-    ctx.beginPath();
-    // Nose, out along the left leading edge to the wingtip, back along the
-    // swept trailing edge to the tail, then the mirror image for the right.
-    ctx.moveTo(b.x + cos * fNose, b.y + sin * fNose);
-    ctx.quadraticCurveTo(
-      b.x + cos * fLead - sin * lLead, b.y + sin * fLead + cos * lLead,
-      b.x + cos * fTip - sin * span, b.y + sin * fTip + cos * span);
-    ctx.quadraticCurveTo(
-      b.x + cos * fTrail - sin * lTrail, b.y + sin * fTrail + cos * lTrail,
-      b.x + cos * fTail, b.y + sin * fTail);
-    ctx.quadraticCurveTo(
-      b.x + cos * fTrail + sin * lTrail, b.y + sin * fTrail - cos * lTrail,
-      b.x + cos * fTip + sin * span, b.y + sin * fTip - cos * span);
-    ctx.quadraticCurveTo(
-      b.x + cos * fLead + sin * lLead, b.y + sin * fLead - cos * lLead,
-      b.x + cos * fNose, b.y + sin * fNose);
-    ctx.fill();
+      ctx.beginPath();
+      mv(fNose, 0);
+      ln(fTip, side * span);
+      // Trailing edge bowed forward a little, so the wing tapers like a kite
+      // rather than closing with a straight cut.
+      cv((fTip + fNotch) * 0.5 + 0.08 * L, side * span * 0.35, fNotch, 0);
+      ctx.fill();
+    }
   }
 
   // Pellets shrink with what's left of them, so you can watch one go.
