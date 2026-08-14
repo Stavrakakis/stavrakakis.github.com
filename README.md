@@ -11,9 +11,15 @@ Live at [stavrakakis.github.io](https://stavrakakis.github.io/).
 2. Put a self-contained `index.html` in it: no dependencies, no build step, no
    external requests.
 3. Add one line to `pieces.js`.
+4. Add a `<url>` block to `sitemap.xml`.
+5. Run `node check.js`.
 
-That's the whole process. The homepage picks up the newest entry by date and the
-archive lists everything. Nothing needs building, and no other file changes.
+The homepage picks up the newest entry by date and the archive lists everything,
+so nothing needs building. `sitemap.xml` is the only file that can't be derived
+at runtime, because a sitemap has to be a static file. Forgetting it is exactly
+the kind of thing that rots quietly, so `check.js` fails when the sitemap and the
+manifest disagree. It also checks the slug resolves, that page titles and
+descriptions are the right length, and that nothing loads from another origin.
 
 ```js
 window.PIECES = [
@@ -32,6 +38,9 @@ window.PIECES = [
 | `site.css` | Chrome shared by the shell and the archive, with Noto Sans embedded. Pieces never load it. |
 | `.nojekyll` | Keeps GitHub Pages from running Jekyll, which would otherwise ignore any underscore-prefixed directory. |
 | `sw.js` | A kill switch, not a real worker. **Don't delete it**, see below. |
+| `sitemap.xml`, `robots.txt` | For search engines. The sitemap is hand-maintained. |
+| `check.js` | Pre-publish checks. Plain node, no dependencies: `node check.js`. |
+| `boids/preview.png` | The social preview image, rendered from the piece itself. |
 
 Both the shell and the archive sort by date at runtime, so the order of entries
 in `pieces.js` doesn't matter and the homepage can't go stale because a line was

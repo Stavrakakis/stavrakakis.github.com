@@ -3,7 +3,25 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Stavrakakis</title>
+<title>Nico Stavrakakis: a visual notebook</title>
+<meta name="description" content="Small self-contained visual experiments, one HTML file each. Currently showing the newest: a minimal boids flocking simulation.">
+<meta name="author" content="Nico Stavrakakis">
+<link rel="canonical" href="https://stavrakakis.github.io/">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<meta name="theme-color" content="#0e0e0d">
+
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Nico Stavrakakis">
+<meta property="og:url" content="https://stavrakakis.github.io/">
+<meta property="og:title" content="Nico Stavrakakis: a visual notebook">
+<meta property="og:description" content="Small self-contained visual experiments, one HTML file each.">
+<meta property="og:image" content="https://stavrakakis.github.io/boids/preview.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://stavrakakis.github.io/boids/preview.png">
+
+<link rel="icon" href="favicon.ico">
 <link rel="stylesheet" href="site.css">
 <style>
   body {
@@ -33,6 +51,13 @@
   #archive:focus-visible {
     opacity: 0.8;
   }
+  #fallback {
+    position: fixed;
+    top: 64px;
+    left: 24px;
+    max-width: 34em;
+    opacity: 0.6;
+  }
   /* Only shows if the manifest is empty or failed to load. */
   #empty {
     position: fixed;
@@ -47,6 +72,11 @@
 <iframe id="piece" title="Latest piece"></iframe>
 <a id="archive" class="label" href="archive/">index</a>
 <div id="empty">Nothing published yet.</div>
+<noscript>
+  <p id="fallback">This page frames the newest piece, which needs JavaScript.
+  Everything published is listed in the <a href="archive/">index</a>, and the
+  current piece is <a href="boids/">Boids</a>, a minimal flocking simulation.</p>
+</noscript>
 <script src="pieces.js"></script>
 <script>
   'use strict';
@@ -59,7 +89,6 @@
   const latest = pieces[0];
   if (latest) {
     document.getElementById('piece').src = latest.slug + '/';
-    document.title = latest.title;
   } else {
     document.getElementById('piece').remove();
     document.getElementById('empty').style.display = 'grid';

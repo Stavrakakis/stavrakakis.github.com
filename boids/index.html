@@ -3,7 +3,50 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Boids</title>
+
+<title>Boids: a minimal flocking simulation in a single HTML file</title>
+<meta name="description" content="A minimal boids demo: flocking by the three classic Reynolds rules, plus banking, gliding and click to feed. One HTML file, no dependencies, nothing to build.">
+<meta name="author" content="Nico Stavrakakis">
+<link rel="canonical" href="https://stavrakakis.github.io/boids/">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<meta name="theme-color" content="#0e0e0d">
+
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Nico Stavrakakis">
+<meta property="og:url" content="https://stavrakakis.github.io/boids/">
+<meta property="og:title" content="Boids: a minimal flocking simulation in a single HTML file">
+<meta property="og:description" content="Birds flock with the three classic Reynolds rules, plus banking, gliding and click to feed. One self-contained HTML file, no dependencies and nothing to build.">
+<meta property="og:image" content="https://stavrakakis.github.io/boids/preview.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Pale dart-shaped birds scattered across a near-black field, flocking.">
+
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Boids: a minimal flocking simulation in a single HTML file">
+<meta name="twitter:description" content="Birds flock with the three classic Reynolds rules, plus banking, gliding and click to feed. One file, no dependencies.">
+<meta name="twitter:image" content="https://stavrakakis.github.io/boids/preview.png">
+
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareSourceCode",
+  "name": "Boids",
+  "headline": "Boids: a minimal flocking simulation in a single HTML file",
+  "description": "A boids flocking simulation in one self-contained HTML file. Cohesion, alignment and separation, plus banking, exploring phases, wingbeats with glides, cursor attraction and click to drop food.",
+  "programmingLanguage": "JavaScript",
+  "runtimePlatform": "Web browser, HTML canvas",
+  "codeRepository": "https://github.com/Stavrakakis/stavrakakis.github.com",
+  "url": "https://stavrakakis.github.io/boids/",
+  "image": "https://stavrakakis.github.io/boids/preview.png",
+  "isAccessibleForFree": true,
+  "keywords": "boids, flocking, flocking simulation, murmuration, Reynolds rules, canvas, JavaScript, single file, minimal demo",
+  "author": {
+    "@type": "Person",
+    "name": "Nico Stavrakakis",
+    "url": "https://stavrakakis.github.io/"
+  }
+}
+</script>
 <style>
   html, body {
     margin: 0;
@@ -22,10 +65,13 @@
     font-stretch: 100%;
     src: url(data:font/woff2;base64,d09GMgABAAAAAATgABAAAAAACKwAAASFAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGhwbgR4cQAZgP1NUQVRaAGQRCAqELINaCxIAATYCJAMgBCAFhHgHIAwHGzIHyMSH/06/c2/uFJMaU2pqpIDSZMLW0y6U7Dqz9h/IBwYLe87GVJfiMR7IVsjWuofiFQAUIAtXoWsUjFgCyhk1OeHNzGqTDVBRz1kwmX9rQQAEoQc0FPmBwB8097+XRzfm4dfR1T8O0XDS9ipEo7QnItso7emRbd6W7BBX9fI6RLAf6P4kGjleRkCN1h0ZIXZpex0hBGSZZghEAGEEKIAQRcw33HwkWTQW4a+BO7ewr4C+Sy0TNqGJla85m5Vtyu7oLSJHJdpJfgWXoC46DXPfVoksQiQdD6ZajjKOUco+BFVbIKQGAHkIw6N0Q0M6PA/hf7Ci/98BmJEoIdwSfYFEus8HYYplYQEQta4sBD3BbJFNfvIJRtlCCIhV1q+SZlCkIwZ+0IjykBbBVHSekiYYz/MgZeTXVLKBFd8VRYFhOBSGsM6JAtpghBUb2Plf6qSrG9SP1OfVW9Qb1KvVK6g/8/ismoCoKkKJFWAJyyWM+yxfvLbKLKE5B+G5jEUG8nHBLCgitEDLBbOVYC7IrnjgcB+owCOe3U+4+SBuRjlOnF6eB6BVfMT5oJfXu7zE6dMqbzwTr736dkK0jJ/kr3369UnFR957pssNh2eJ8dyU8gQcj/OuJ4nzqR2H2+3mXV7vdyh8gsez7PAc1CqHfcTpPcS73AZd17u8VeQJj1Y5TJx37uvd531Ryf/NUzv+qJd3vQ7HHW/0vOF5YX7fDfvMYqWxEqVvuM4bXi5IabnjPO7qzsy8zprWxtmNkiHs+yR/3FdZ2Vsybjs2+eOZU+0d1enHu5IboA3U7yqKa++ilfyHX/qNC+6K3Gf7czxcx35/+ZXQycGmyenQxXrDaGureW6uVY+nEhJtiZUH4urThIa4hEIhrQDFIR0Z5lbdYmZd1Vxmuy7T3DHTcMpWy1DvZkvLKRdONyZP/S+K3ydPNTamjH8n9rVLeOKaClGnz+qsGQtLXSxbiC9slITI+dPKM7pyLYW6rd55cTJyK22wqC8qq7Q4MfLUOyPTO3N7AOSmy6jGdyQr44ml0IbfAjSaL70U3nMcT9m9nxieb/jv8v81/I+sAOCXwuQLmuN7tHH/Xf73i/yPGJ19LIBOYJ4wgF6MBbqKShKCPmpAJfkcZVqrA0g44nBKGRkjWr6DIbg3VztYICKPkqijjEDArzKKEHwu06ACD66y5zIOCbhW5ocUnCwNQRU6TCQ/W2pIRsCjWFaGIKQzmjgxjGYOb2zpXAaMYgNr0GMdPZA7x1ZhhQGD2MD2vewqBiCVu/Qu1jBFaSNkWLpGqWs0A48vkyFjEzuoQwlKsNFJS1iHqRNZh8yHr7I7kFDMC2b+rIwNjGne3kGRlupJSNjGTnn//ToEiChGKcpQuVethw5DGIJuDibGqNGM4ir02H7PJnTVBWi3PnYStsVh3X8thQgRAsZhgQSBoXwY29iAjcDwnrGVcIxgiZh3c27shMywPq3exQqKYYh/Rgll08VZaAcl1rbLsGIdRTCjX4IEO4pgsM2yGrPWvNZml3ojRMwqHyfqOfeziwAA) format('woff2');
   }
+  /* A real heading rather than a styled div: it is the only text on the page,
+     so it is what tells a reader (and a crawler) what this is. */
   #title {
     position: fixed;
     top: 20px;
     left: 24px;
+    margin: 0;
     font: 500 15px/1 'Noto Sans', system-ui, sans-serif;
     letter-spacing: 0.18em;
     color: #e8e3d9;
@@ -37,11 +83,28 @@
   canvas {
     display: block;
   }
+  noscript p {
+    position: fixed;
+    top: 56px;
+    left: 24px;
+    max-width: 32em;
+    color: #e8e3d9;
+    opacity: 0.6;
+    font: 400 15px/1.5 'Noto Sans', system-ui, sans-serif;
+  }
 </style>
 </head>
 <body>
 <canvas id="stage"></canvas>
-<div id="title">Boids</div>
+<h1 id="title">Boids</h1>
+<noscript>
+  <p>A boids flocking simulation, drawn on a canvas, so it needs JavaScript to
+  run. Each bird follows three rules: steer towards the birds near it, match
+  their heading, and keep out of their personal space. On top of that they bank
+  into curves, take turns leaving the flock to explore, flap in bursts and glide
+  in between, drift towards the cursor, and mob any food you click to drop. It is
+  one self-contained HTML file with no dependencies, so the source is the page.</p>
+</noscript>
 <script>
 'use strict';
 
