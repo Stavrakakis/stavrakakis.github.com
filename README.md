@@ -1,14 +1,56 @@
 # stavrakakis.github.io
 
-A boids flocking simulation. Live at [stavrakakis.github.io](https://stavrakakis.github.io/).
+A visual notebook. Each piece is one self-contained HTML file living at its own
+slug, and the homepage shows whichever is newest.
 
-`index.html` is the whole thing: one file, no dependencies, no build step, no
-external requests. Open it locally and it runs. The Noto Sans subset behind
-the label is embedded as a data URI (SIL Open Font License 1.1).
+Live at [stavrakakis.github.io](https://stavrakakis.github.io/).
 
-## What it does
+## Adding a piece
 
-The three classic Reynolds rules (cohesion, alignment, separation), plus:
+1. Make a directory named after the slug you want in the URL.
+2. Put a self-contained `index.html` in it: no dependencies, no build step, no
+   external requests.
+3. Add one line to `pieces.js`.
+
+That's the whole process. The homepage picks up the newest entry by date and the
+archive lists everything. Nothing needs building, and no other file changes.
+
+```js
+window.PIECES = [
+  { slug: 'my-new-thing', title: 'My New Thing', date: '2026-09-01' },
+  { slug: 'boids', title: 'Boids', date: '2026-08-14' },
+];
+```
+
+## How it fits together
+
+| File | Job |
+| --- | --- |
+| `index.html` | Shell. Loads the manifest and fills the window with the newest piece in an iframe. Adds nothing over it but an archive link. |
+| `pieces.js` | The manifest. A script rather than JSON, so the pages still work when opened straight off the filesystem. |
+| `archive/index.html` | The list of everything, newest first. |
+| `site.css` | Chrome shared by the shell and the archive, with Noto Sans embedded. Pieces never load it. |
+| `.nojekyll` | Keeps GitHub Pages from running Jekyll, which would otherwise ignore any underscore-prefixed directory. |
+| `sw.js` | A kill switch, not a real worker. **Don't delete it**, see below. |
+
+Both the shell and the archive sort by date at runtime, so the order of entries
+in `pieces.js` doesn't matter and the homepage can't go stale because a line was
+appended instead of prepended.
+
+### The service worker
+
+This site used to be a Create React App scaffold whose offline-plugin service
+worker cached `/` offline-first. Deleting `sw.js` would leave that worker
+installed and serving the old page to anyone who visited years ago, so the file
+is now a kill switch: it clears every cache, unregisters itself and reloads any
+open page. Leave it there until stale registrations are certainly gone.
+
+## Pieces
+
+### Boids
+
+A flocking simulation, at [`/boids/`](https://stavrakakis.github.io/boids/). The
+three classic Reynolds rules (cohesion, alignment, separation), plus:
 
 - **Banking.** A sideways force that curves a bird's flight path. Applied
   perpendicular to travel rather than in a fixed direction, because an absolute
@@ -18,24 +60,20 @@ The three classic Reynolds rules (cohesion, alignment, separation), plus:
   are no permanent explorers.
 - **Per-bird cruise speeds.** Nobody is pinned at maximum, so the flock has
   internal pace: some overtake, some fall back, and the shape never settles.
-- **Cursor attraction.** Move the mouse and the flock drifts towards it.
 - **Dart silhouette.** Two long triangles meeting at a shared nose, tips swept
   back past an inner notch, so the outline is widest at the very back. No body
   and no tailplane: with those it looked like an aeroplane. The two wings run
   slightly out of phase, so the beat flutters rather than pulsing.
 - **Flapping in bursts, then gliding.** Roughly 0.8s of beats, then a glide with
-  the wings held still and extended, as starlings actually fly. Each bird has its
-  own phase and rate, so the flock never flaps in unison, and a bird flaps harder
-  when it is exploring or chasing food: drop a pellet and the flock bursts into
-  wingbeats.
+  the wings held still and extended, as starlings actually fly. A bird flaps
+  harder when exploring or chasing food, so dropping a pellet stirs the flock up.
+- **Cursor attraction.** Move the mouse and the flock drifts towards it.
 - **Food.** Click to drop a pellet. It pulls harder than anything else in the
   simulation, shrinks as birds eat it, and disappears once it's gone. Drop
   several at once to split the flock between them.
 
-## Tuning
-
-Every constant lives in the `CONFIG` block at the top of `index.html`. The ones
-worth playing with:
+Every constant lives in the `CONFIG` block at the top of the file. The ones worth
+playing with:
 
 | Key | Effect |
 | --- | --- |

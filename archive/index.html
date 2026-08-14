@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Index</title>
+<link rel="stylesheet" href="../site.css">
+<style>
+  body {
+    display: grid;
+    place-items: center;
+  }
+  main {
+    width: min(560px, calc(100% - 48px));
+    padding: 48px 0;
+  }
+  h1 {
+    margin: 0 0 8px;
+    opacity: 0.5;
+  }
+  ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .piece {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 24px;
+    padding: 16px 0;
+    text-decoration: none;
+    border-bottom: 1px solid var(--rule);
+  }
+  .piece:hover .name,
+  .piece:focus-visible .name {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+  .piece time {
+    flex: none;
+    opacity: 0.45;
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1 class="label">Nico Stavrakakis</h1>
+  <ul id="list"></ul>
+</main>
+<script src="../pieces.js"></script>
+<script>
+  'use strict';
+
+  // Same comparator as the shell: newest first, whatever order pieces.js is in.
+  const pieces = (window.PIECES || []).slice()
+    .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+
+  const list = document.getElementById('list');
+
+  for (const piece of pieces) {
+    const link = document.createElement('a');
+    link.className = 'piece';
+    link.href = '../' + piece.slug + '/';
+
+    const name = document.createElement('span');
+    name.className = 'name';
+    // textContent throughout: a title in the manifest is text, never markup.
+    name.textContent = piece.title;
+
+    const when = document.createElement('time');
+    when.dateTime = piece.date;
+    // Parsed as UTC and formatted as month and year only, so a timezone offset
+    // can't shift the label onto the wrong day.
+    when.textContent = new Date(piece.date + 'T12:00:00Z')
+      .toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+
+    link.append(name, when);
+
+    const item = document.createElement('li');
+    item.append(link);
+    list.append(item);
+  }
+</script>
+</body>
+</html>
