@@ -1,0 +1,827 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chimes: a generative music toy made of colliding cells</title>
+<meta name="description" content="Cells drift, collide, breed and burst, and every collision sounds a note. Pentatonic, so nothing clashes. One HTML file, no dependencies, nothing to build.">
+<meta name="author" content="Nico Stavrakakis">
+<link rel="canonical" href="https://stavrakakis.github.io/chimes/">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<meta name="theme-color" content="#0e0e0d">
+
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Nico Stavrakakis">
+<meta property="og:url" content="https://stavrakakis.github.io/chimes/">
+<meta property="og:title" content="Chimes: a generative music toy made of colliding cells">
+<meta property="og:description" content="Cells drift, collide, breed and burst, and every collision sounds a note. Press to add a voice, hold to grow it deeper.">
+<meta property="og:image" content="https://stavrakakis.github.io/chimes/preview.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Pale outlined circles of varying size drifting on a near-black field.">
+
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Chimes: a generative music toy made of colliding cells">
+<meta name="twitter:description" content="Cells drift, collide, breed and burst, and every collision sounds a note. Press to add a voice, hold to grow it deeper.">
+<meta name="twitter:image" content="https://stavrakakis.github.io/chimes/preview.png">
+
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareSourceCode",
+  "name": "Chimes",
+  "headline": "Chimes: a generative music toy made of colliding cells",
+  "description": "A generative music toy in one self-contained HTML file. Cells collide, breed and burst at full size; every collision sounds a pentatonic note synthesised with the Web Audio API, deeper the larger the cell.",
+  "programmingLanguage": "JavaScript",
+  "runtimePlatform": "Web browser, HTML canvas, Web Audio API",
+  "codeRepository": "https://github.com/Stavrakakis/stavrakakis.github.com",
+  "url": "https://stavrakakis.github.io/chimes/",
+  "image": "https://stavrakakis.github.io/chimes/preview.png",
+  "isAccessibleForFree": true,
+  "keywords": "generative music, web audio, pentatonic, collision, cellular, ambient, browser instrument, single file",
+  "author": {
+    "@type": "Person",
+    "name": "Nico Stavrakakis",
+    "url": "https://stavrakakis.github.io/"
+  }
+}
+</script>
+<style>
+  /* Noto Sans, subset to the glyphs in "Chimes" (1.3 kB) and embedded, so the
+     page stays a single file. SIL Open Font License 1.1. The subset holds
+     C, h, i, m, e, s only: changing the label text will fall back to system-ui. */
+  @font-face {
+    font-family: 'Noto Sans';
+    font-style: normal;
+    font-weight: 500;
+    font-stretch: 100%;
+    src: url(data:font/woff2;base64,d09GMgABAAAAAAUIABAAAAAACTQAAASuAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGhwbgVIcQAZgP1NUQVRaAGQRCAqEfIQOCxQAATYCJAMkBCAFhHgHIAwHG54HyMTg8eyb95L0usnSP0tljS6kFFzkw+2d2zNQHOwcHDNdgyVG6QA3pe22vlXmV4E9v2hF6Is8Pji9rXJmqbhyTi02/1ozCIBgVJGWwkeA/A8Amd3fy6Mb89B0dPWPQ1rbu2WFtC7vkpC9Lu9aQbZhS7ZAsq4odkhgr6B5k2jC4igCum7aVhBqkbfsCCUkgwKLIGj1yJGjALQVrLhkVUfRAgYadF3qt7uBw0fBFFADvaZMJgEG3AZyzCp9Km/oTWgi58vOJmdjNjReKBditJP8Ci5G3XQaxr6JGFmERDouTQWOshxLKfshqNoCcYcWyEM4DtENDenwKMT/wRb9/07EYteJx04uqbBpEn0eRetBCj1TxuhRfSHoboNRMfnau9cVIyEgJmXFSppBkY5YaMDcLxdpkUHlX4mSJqyvlkDKyK931gJW2MmJBovhQDjCy7uKaIcME2zY/t9X1QbNeIr6kfqIerF6oXqeeibVMk/uNhIQVUUYkYMwUmov8DRchD3OwloCd0Y1UODnWFaM1yaxwbkFAhfCroZwwRa31+uF0+cTPIFq3Onl3X4/cQUCAcHjqx2/22/x+HxA8CFmPe49fsLtHRdct7+85LwwXrjhlReEUz5Mecb1Ou9+0QvKc8ISy3NTnvvgvJd3309cD+z2tKCYYVy333+aaeLy+iLhlsCa06vi/Cpyn0/wvEJc1z/f+7z/ceIy55/Ju5+F87rnep7zPTb//AXPG6TK9UqctqtyPLNelyq3jEv75NaBkvGIExcumQytt582032VY6Tw2MkVZ8VYlSHmypyZHcNxyMnU6esqbX31ZjIyNtVfPhR5+bRrJKJucFdD2/652fqDtraekbr2Hk37/wU3deCBoqSScI2Q8VFay2Ru4UTXkmm4eaG2+pvE8cYw859mPJCYZE6qfDG+Pk1siE8sFNMKcGPm/Ny8ack80pxc3tMwNZ5mHsmfvD9T8sSPNYabk8ZDdRzP3pbeNJLfwN04m4/7zqmQdCtZnTVj4TsWyxYSChtlMWr+YHlGV66xULfZOy9NRm2mDRb1RWeVFidFHbg+Kr0ztyd2EnAME4jWzTy0FNbwm5ZhvtwWf8/5xheTLT9Ze7Thv9P/Z/gf2QJA3FVfoIolQ0L8f6f//Tj/IyZ280F0AvNP1IPpftTTJlTSbYySUPQxd2CUfI4yzY1BJALx2B+3JhWQXfWH4ubYYGCf1tDdJHohIBDxq4AiFJ8LGFTg9oXsYQGHRJwr0CAV+/ihqEKHgaSyphoSEPAoFpQhGOnEJmossZnKY0sceskoHLBhBXb0QMEKrDBhDYNwYGtXrRUDkLFert0JG6ZgKvgUGMsQq/UGwMpRChRsYBt1KEEJHOWcDDv05ZAdCh9sFLYho5gXDfwFBQ6MaV6+jSIttZOQsYVtgst/K0JCMUpRhsqZZD10GMIQdLNgIo7qDahYsYKt0yxiRVrEdusje7HlHej+aykkSBAxDiNkiAy1w9iCA2bCtdP0rQSCgI/Au3SuOAEDTAcbd2IVxViTn1iiYtNIFthGibW9CkywowgGjMqQYUER1mwzWYXFvNRWUVtRvRBSDld/L1GPuZU9CQ==) format('woff2');
+  }
+  html, body {
+    margin: 0;
+    height: 100%;
+    background: #0e0e0d;
+    overflow: hidden;
+  }
+  canvas {
+    display: block;
+  }
+  #title, #start {
+    position: fixed;
+    color: #e8e3d9;
+    font: 500 15px/1 'Noto Sans', system-ui, sans-serif;
+    letter-spacing: 0.18em;
+    pointer-events: none;
+    user-select: none;
+  }
+  #title {
+    top: 20px;
+    left: 24px;
+    margin: 0;
+    opacity: 0.5;
+  }
+  /* Audio cannot start without a gesture, so the page has to ask. */
+  #start {
+    inset: 0;
+    display: grid;
+    place-items: center;
+    opacity: 0.55;
+    transition: opacity 0.6s;
+  }
+  #start.gone {
+    opacity: 0;
+  }
+  #fallback {
+    position: fixed;
+    top: 64px;
+    left: 24px;
+    max-width: 34em;
+    color: #e8e3d9;
+    opacity: 0.6;
+    font: 400 15px/1.5 'Noto Sans', system-ui, sans-serif;
+  }
+</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<h1 id="title">Chimes</h1>
+<div id="start">press to add a voice, hold to grow it</div>
+<noscript>
+  <p id="fallback">A generative music toy, drawn on a canvas and synthesised in
+  the browser, so it needs JavaScript to run. Cells drift and bounce; every
+  collision sounds a note, and every cell owns one. Big cells speak low, small
+  ones high, and a cell's note falls as it grows. Two cells meeting hard enough
+  breed a third whose note is the average of theirs, and a cell that reaches full
+  size bursts into three small fast ones. Press anywhere to add a voice, and hold
+  to grow it deeper before you let go.</p>
+</noscript>
+<script>
+'use strict';
+
+// Every tunable lives here. Edit and reload.
+const CONFIG = {
+  cells: 6,            // starting population; they breed from here
+  startRadius: 7,      // everything begins small and grows
+  childRadius: 5,
+  maxRadius: 34,
+  growthPerSecond: 0.35,  // radius px per second
+  speed: 0.9,          // px per 1/60 s at spawn
+  maxSpeed: 2.2,       // collisions can add energy, so keep a ceiling
+
+  // Breeding, bounded. The neighbour scan is O(n squared) and runs three times a
+  // frame, so this is the number that decides whether the piece keeps 60fps:
+  // 200 cells is 20k pair tests per pass, which is comfortable. Going much past
+  // this wants a spatial grid rather than a bigger number.
+  maxCells: 200,
+  breedMinRadius: 12,  // too small to breed
+  breedCooldown: 4,    // seconds before the same cell may breed again
+
+  // A pentatonic scale has no semitone clashes, so any two cells sounding
+  // together are consonant whatever collides with what. Three octaves, ascending,
+  // which gives a growing cell room to descend.
+  root: 110,           // A2, the bottom of the range
+  scale: [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24, 26, 28, 31, 33],
+  sizeDegrees: 7,      // scale degrees a cell falls between newborn and full size
+
+  // A cell that reaches full size bursts. Its area goes back into the piece as
+  // small fast voices, which is what keeps the screen from silting up: one full
+  // grown cell covers as much ground as fifteen newborns.
+  burstCount: 3,       // fragments per burst
+  burstSpeed: 1.8,     // how hard they are thrown, against a spawn speed of 0.9
+  burstSpread: 1.2,    // scale degrees either side of the parent's note
+  sparkSeconds: 0.7,   // how long a fragment is drawn bright
+
+  // Holding the pointer swells a new cell: the longer you hold, the bigger and
+  // deeper it is when you let go.
+  holdGrowthPerSecond: 14,   // radius px per second while held
+  holdLevel: 0.5,
+
+  reverbSeconds: 2.2,
+  reverbMix: 0.32,
+  volume: 0.22,        // master, deliberately quiet
+
+  // Without these a cell resting against a wall retriggers every frame, and a
+  // large population turns every frame into a chord of fifty notes.
+  minImpact: 0.35,     // ignore collisions softer than this
+  gapGlobal: 0.16,     // seconds between one instant of sound and the next
+  gapPerCell: 0.22,    // seconds before the same cell may sound again
+  maxAtOnce: 3,        // notes allowed to share a single instant, so a birth or
+                       // a collision can be a chord without a crowded frame
+                       // becoming a wall of sound
+
+  colour: '#e8e3d9',
+  background: '#0e0e0d',
+  rippleSpeed: 1.4,    // px per 1/60 s
+  rippleFade: 0.016,   // alpha lost per 1/60 s
+};
+
+// `step` is measured in 60 Hz frames, so seconds convert straight to steps.
+const STEPS_PER_SECOND = 60;
+
+const canvas = document.getElementById('stage');
+const ctx = canvas.getContext('2d');
+
+let width = 0;
+let height = 0;
+
+function resize() {
+  const dpr = window.devicePixelRatio || 1;
+  width = window.innerWidth;
+  height = window.innerHeight;
+  canvas.width = Math.round(width * dpr);
+  canvas.height = Math.round(height * dpr);
+  canvas.style.width = width + 'px';
+  canvas.style.height = height + 'px';
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+
+// --- sound -----------------------------------------------------------------
+
+let audio = null;      // AudioContext, created on the first gesture
+let master = null;
+let wet = null;
+let lastNoteAt = -1;
+let instantAt = -1;    // the timestamp the current chord belongs to
+let instantNotes = 0;  // how many notes have sounded within it
+
+// Simulation seconds since the page loaded. Deliberately not the audio clock:
+// that one does not exist until the first gesture, and the cells should live
+// whether or not anyone has turned the sound on.
+let clock = 0;
+
+// A convolution reverb needs an impulse response. Rather than ship an audio
+// file, make one: noise that decays, which is what a small soft room sounds
+// like once you stop caring about its exact shape.
+function buildImpulse(context) {
+  const length = Math.floor(context.sampleRate * CONFIG.reverbSeconds);
+  const buffer = context.createBuffer(2, length, context.sampleRate);
+  for (let channel = 0; channel < 2; channel++) {
+    const samples = buffer.getChannelData(channel);
+    for (let i = 0; i < length; i++) {
+      const decay = Math.pow(1 - i / length, 2.5);
+      samples[i] = (Math.random() * 2 - 1) * decay;
+    }
+  }
+  return buffer;
+}
+
+function startAudio() {
+  if (audio) return;
+  audio = new (window.AudioContext || window.webkitAudioContext)();
+
+  master = audio.createGain();
+  master.gain.value = CONFIG.volume;
+  master.connect(audio.destination);
+
+  const reverb = audio.createConvolver();
+  reverb.buffer = buildImpulse(audio);
+  reverb.connect(master);
+
+  wet = audio.createGain();
+  wet.gain.value = CONFIG.reverbMix;
+  wet.connect(reverb);
+}
+
+// Two instruments, so the piece has more than one colour and each kind of event
+// has its own. Walls speak with 'breath': slow in, soft, a puff of noise at the
+// start, which is what stops a sine sounding like a test tone. Cells meeting each
+// other speak with 'bell': struck rather than blown, brighter, and with a fifth
+// stacked on top, which is what makes it complement the first rather than just
+// contrast with it.
+const VOICES = {
+  breath: {
+    body: 'sine', colour: 'triangle', colourGain: 0.2, detune: 6,
+    attack: 0.05, release: 1.6, cutoff: 2400, noise: 0.035, fifth: 0,
+  },
+  bell: {
+    body: 'triangle', colour: 'sine', colourGain: 0.4, detune: -5,
+    attack: 0.006, release: 2.6, cutoff: 3600, noise: 0, fifth: 0.16,
+  },
+};
+
+const FIFTH = Math.pow(2, 7 / 12);
+
+// Build the tone-generating half of a voice, without an envelope: shared by
+// one-shot notes and by the sustained voice a held pointer keeps open.
+function buildTone(frequency, spec) {
+  const filter = audio.createBiquadFilter();
+  filter.type = 'lowpass';
+  filter.frequency.value = spec.cutoff;
+  filter.Q.value = 0.7;
+
+  const body = audio.createOscillator();
+  body.type = spec.body;
+  body.frequency.value = frequency;
+  body.connect(filter);
+
+  const colour = audio.createOscillator();
+  colour.type = spec.colour;
+  colour.frequency.value = frequency;
+  colour.detune.value = spec.detune;
+  const colourGain = audio.createGain();
+  colourGain.gain.value = spec.colourGain;
+  colour.connect(colourGain).connect(filter);
+
+  const parts = [body, colour];
+
+  if (spec.fifth > 0) {
+    const fifth = audio.createOscillator();
+    fifth.type = 'sine';
+    fifth.frequency.value = frequency * FIFTH;
+    const fifthGain = audio.createGain();
+    fifthGain.gain.value = spec.fifth;
+    fifth.connect(fifthGain).connect(filter);
+    parts.push(fifth);
+  }
+
+  return { filter, parts, retune(hz) {
+    parts[0].frequency.value = hz;
+    parts[1].frequency.value = hz;
+    if (parts[2]) parts[2].frequency.value = hz * FIFTH;
+  } };
+}
+
+// A short band of noise around the note, for the breathy voice's attack.
+function addNoise(frequency, level, spec) {
+  if (spec.noise <= 0) return;
+  const length = Math.floor(audio.sampleRate * 0.12);
+  const buffer = audio.createBuffer(1, length, audio.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < length; i++) {
+    data[i] = (Math.random() * 2 - 1) * (1 - i / length);
+  }
+  const source = audio.createBufferSource();
+  source.buffer = buffer;
+  const band = audio.createBiquadFilter();
+  band.type = 'bandpass';
+  band.frequency.value = frequency * 2;
+  band.Q.value = 1.2;
+  const gain = audio.createGain();
+  gain.gain.value = spec.noise * level;
+  source.connect(band).connect(gain).connect(master);
+  source.start(audio.currentTime);
+}
+
+function play(frequency, level, voice) {
+  if (!audio) return;
+  const spec = VOICES[voice] || VOICES.breath;
+  const now = audio.currentTime;
+
+  const envelope = audio.createGain();
+  envelope.gain.setValueAtTime(0, now);
+  envelope.gain.linearRampToValueAtTime(level, now + spec.attack);
+  envelope.gain.exponentialRampToValueAtTime(0.0001, now + spec.attack + spec.release);
+
+  const tone = buildTone(frequency, spec);
+  tone.filter.connect(envelope);
+  envelope.connect(master);
+  envelope.connect(wet);
+
+  const stopAt = now + spec.attack + spec.release + 0.1;
+  for (const part of tone.parts) {
+    part.start(now);
+    part.stop(stopAt);
+  }
+
+  addNoise(frequency, level, spec);
+}
+
+// The pointer being held open keeps one voice sounding, retuned as the cell it is
+// growing gets bigger, so you hear it descend while you hold.
+let held = null;
+
+function startHeld(cell) {
+  if (!audio || held) return;
+  const spec = VOICES.breath;
+  const now = audio.currentTime;
+
+  const envelope = audio.createGain();
+  envelope.gain.setValueAtTime(0, now);
+  envelope.gain.linearRampToValueAtTime(CONFIG.holdLevel, now + spec.attack);
+
+  const tone = buildTone(pitchFor(cell), spec);
+  tone.filter.connect(envelope);
+  envelope.connect(master);
+  envelope.connect(wet);
+  for (const part of tone.parts) part.start(now);
+
+  addNoise(pitchFor(cell), CONFIG.holdLevel, spec);
+  held = { cell, tone, envelope, spec };
+}
+
+function releaseHeld() {
+  if (!held) return;
+  const now = audio.currentTime;
+  const { tone, envelope, spec } = held;
+
+  // Let go into the same long tail every other note has.
+  envelope.gain.cancelScheduledValues(now);
+  envelope.gain.setValueAtTime(Math.max(0.0001, envelope.gain.value), now);
+  envelope.gain.exponentialRampToValueAtTime(0.0001, now + spec.release);
+  for (const part of tone.parts) part.stop(now + spec.release + 0.1);
+
+  held = null;
+}
+
+// --- cells -----------------------------------------------------------------
+
+const cells = [];
+const ripples = [];
+
+// A cell's pitch has two parts. Its degree is who it is: inherited from its
+// parents as the average of theirs, so a lineage keeps a family resemblance. Its
+// size then transposes that downwards as it grows, so the same cell speaks deeper
+// the bigger it gets. Both are quantised to the scale, so nothing can drift out
+// of key however far a line breeds.
+function pitchFor(cell) {
+  const grown = (cell.radius - CONFIG.childRadius) /
+                (CONFIG.maxRadius - CONFIG.childRadius);
+  const index = Math.round(cell.degree - grown * CONFIG.sizeDegrees);
+  const clamped = Math.max(0, Math.min(CONFIG.scale.length - 1, index));
+  return CONFIG.root * Math.pow(2, CONFIG.scale[clamped] / 12);
+}
+
+// Newborns start high in the scale, leaving room to descend as they grow.
+function startingDegree(i, total) {
+  const top = CONFIG.scale.length - 1;
+  const span = top - CONFIG.sizeDegrees;
+  return CONFIG.sizeDegrees + (total > 1 ? (i / (total - 1)) * span : span / 2);
+}
+
+// Every cell in the piece is built here, whether it was seeded at the start,
+// born from a collision or dropped by a click.
+let nextCellId = 1;
+
+function makeCell(x, y, radius, degree, vx, vy) {
+  return {
+    id: nextCellId++,
+    x: Math.min(width - radius, Math.max(radius, x)),
+    y: Math.min(height - radius, Math.max(radius, y)),
+    vx,
+    vy,
+    radius,
+    mass: radius * radius,
+    degree,
+    lastSoundAt: -1,
+    breedReadyAt: clock + CONFIG.breedCooldown,
+    sparkUntil: 0,
+  };
+}
+
+function drift() {
+  const angle = Math.random() * Math.PI * 2;
+  return [Math.cos(angle) * CONFIG.speed, Math.sin(angle) * CONFIG.speed];
+}
+
+// Full size is the end of a cell and the start of three others. The fragments
+// inherit its note, spread either side of it, and because they are small they
+// speak much higher: the same lineage coming back an octave up and in a hurry.
+function burst(cell) {
+  const index = cells.indexOf(cell);
+  if (index === -1) return 0;
+  cells.splice(index, 1);
+
+  // The voice that was holding this cell has nothing left to hold.
+  if (held && held.cell === cell) releaseHeld();
+
+  // A burst always makes its full complement. Every burst is a net gain of two
+  // cells and nothing else removes any, so without this the population reaches
+  // the ceiling and every burst afterwards degrades into a one-for-one recycle.
+  // The smallest cells make way: they are the quietest and the newest, and they
+  // come straight back as fragments.
+  const needed = CONFIG.burstCount - (CONFIG.maxCells - cells.length);
+  if (needed > 0) {
+    const spare = cells
+      .filter(c => !held || c !== held.cell)
+      .sort((a, b) => a.radius - b.radius)
+      .slice(0, needed);
+    for (const doomed of spare) {
+      const at = cells.indexOf(doomed);
+      if (at !== -1) cells.splice(at, 1);
+    }
+  }
+  const count = Math.max(1, Math.min(CONFIG.burstCount, CONFIG.maxCells - cells.length));
+  const now = clock;
+  const made = [];
+
+  for (let i = 0; i < count; i++) {
+    const angle = (i / count) * Math.PI * 2 + Math.random() * 0.5;
+    const spread = count > 1 ? (i / (count - 1) - 0.5) * 2 * CONFIG.burstSpread : 0;
+    const fragment = makeCell(
+      cell.x + Math.cos(angle) * cell.radius * 0.5,
+      cell.y + Math.sin(angle) * cell.radius * 0.5,
+      CONFIG.childRadius,
+      cell.degree + spread,
+      Math.cos(angle) * CONFIG.burstSpeed,
+      Math.sin(angle) * CONFIG.burstSpeed);
+    fragment.sparkUntil = now + CONFIG.sparkSeconds;
+    cells.push(fragment);
+    made.push(fragment);
+  }
+
+  // A burst always sounds, whatever the rate limits are doing: it is the loudest
+  // thing that happens in the piece, and it is over in one instant.
+  for (const fragment of made) {
+    play(pitchFor(fragment), 0.5, 'bell');
+    fragment.lastSoundAt = now;
+  }
+  lastNoteAt = now;
+  ripple(cell.x, cell.y, 1);
+  return made.length;
+}
+
+function seed() {
+  cells.length = 0;
+  ripples.length = 0;
+  for (let i = 0; i < CONFIG.cells; i++) {
+    const [vx, vy] = drift();
+    cells.push(makeCell(
+      Math.random() * width,
+      Math.random() * height,
+      CONFIG.startRadius,
+      startingDegree(i, CONFIG.cells),
+      vx, vy));
+  }
+}
+
+// A press drops a new voice where you pressed. Height sets its note: high on the
+// screen is a high voice, low is a low one, which is the mapping you get for
+// free from reading a stave. Growing it and sounding it is the caller's job, so
+// that holding the pointer can own both.
+function spawnAt(x, y) {
+  const top = CONFIG.scale.length - 1;
+  const span = top - CONFIG.sizeDegrees;
+  const fromTop = 1 - Math.min(1, Math.max(0, y / Math.max(1, height)));
+  const degree = CONFIG.sizeDegrees + fromTop * span;
+
+  // A click must always land, so if the population is full, retire the largest
+  // cell: it is the one taking up the most room and already speaking lowest.
+  if (cells.length >= CONFIG.maxCells) {
+    let biggest = 0;
+    for (let i = 1; i < cells.length; i++) {
+      if (cells[i].radius > cells[biggest].radius) biggest = i;
+    }
+    cells.splice(biggest, 1);
+  }
+
+  const [vx, vy] = drift();
+  const cell = makeCell(x, y, CONFIG.childRadius, degree, vx, vy);
+  cells.push(cell);
+  ripple(cell.x, cell.y, 0.7);
+  // Held notes bypass the collision rate limits: a press is deliberate and
+  // should always be heard. Marking the time still keeps the cell from
+  // immediately sounding again off its first bounce.
+  cell.lastSoundAt = clock;
+  lastNoteAt = clock;
+  return cell;
+}
+
+// A child sits between its parents in every sense: its note is the average of
+// theirs, and it inherits the pair's momentum.
+function breed(a, b, x, y, nx, ny) {
+  const radius = CONFIG.childRadius;
+  const side = Math.random() < 0.5 ? 1 : -1;
+  const child = makeCell(
+    // Pushed out along the tangent, so it is not born inside its parents.
+    x - ny * side * radius * 1.6,
+    y + nx * side * radius * 1.6,
+    radius,
+    (a.degree + b.degree) / 2,
+    (a.vx + b.vx) / 2,
+    (a.vy + b.vy) / 2);
+  cells.push(child);
+  return child;
+}
+
+function ripple(x, y, strength) {
+  ripples.push({ x, y, radius: 2, alpha: Math.min(0.5, 0.18 + strength * 0.2) });
+}
+
+// A collision only sounds if it is hard enough to mean anything, if this cell
+// has not just sounded, and if the piece is not already mid-note. Otherwise a
+// cell trapped in a corner turns into a machine gun.
+function sound(cell, impact, x, y, voice) {
+  const now = clock;
+  if (impact < CONFIG.minImpact) return;
+  if (now - cell.lastSoundAt < CONFIG.gapPerCell) return;
+  // The global gap thins out a stream of notes, but it must not silence the
+  // second cell of a collision: both cells sounding at the same instant is the
+  // diad, and that is the whole point of a cell owning a note.
+  if (now !== lastNoteAt && now - lastNoteAt < CONFIG.gapGlobal) return;
+
+  // Notes sharing an instant are a chord, which is wanted, but only up to a
+  // point: without a ceiling, a frame in which forty cells touch fires forty
+  // notes at once.
+  if (now === instantAt) {
+    if (instantNotes >= CONFIG.maxAtOnce) return;
+  } else {
+    instantAt = now;
+    instantNotes = 0;
+  }
+  instantNotes++;
+
+  cell.lastSoundAt = now;
+  lastNoteAt = now;
+  const level = Math.min(1, impact / CONFIG.maxSpeed);
+  play(pitchFor(cell), level, voice);
+  ripple(x, y, level);
+}
+
+// Push overlapping cells apart, heavier cells moving less. Positions only: no
+// impulses and no notes, so calling it repeatedly is free of side effects.
+function separate() {
+  for (let i = 0; i < cells.length; i++) {
+    for (let j = i + 1; j < cells.length; j++) {
+      const a = cells[i], b = cells[j];
+      const dx = b.x - a.x, dy = b.y - a.y;
+      const distance = Math.hypot(dx, dy);
+      const touching = a.radius + b.radius;
+      if (distance === 0 || distance >= touching) continue;
+
+      const share = (touching - distance) / (a.mass + b.mass);
+      const nx = dx / distance, ny = dy / distance;
+      a.x -= nx * share * b.mass;
+      a.y -= ny * share * b.mass;
+      b.x += nx * share * a.mass;
+      b.y += ny * share * a.mass;
+    }
+  }
+
+  // Separation can shove a cell through a wall, so put everyone back inside.
+  for (const c of cells) {
+    c.x = Math.min(width - c.radius, Math.max(c.radius, c.x));
+    c.y = Math.min(height - c.radius, Math.max(c.radius, c.y));
+  }
+}
+
+function update(step) {
+  clock += step / STEPS_PER_SECOND;
+
+  const growth = (CONFIG.growthPerSecond / STEPS_PER_SECOND) * step;
+
+  // A held cell swells fast, and its voice follows it down the scale, so the
+  // length of the press is what decides how big and how deep it ends up.
+  if (held) {
+    const cell = held.cell;
+    cell.radius = Math.min(CONFIG.maxRadius,
+      cell.radius + (CONFIG.holdGrowthPerSecond / STEPS_PER_SECOND) * step);
+    cell.mass = cell.radius * cell.radius;
+    held.tone.retune(pitchFor(cell));
+  }
+
+  // Collected rather than burst on the spot: bursting rewrites the array being
+  // walked.
+  let full = null;
+
+  for (const c of cells) {
+    if (c.radius < CONFIG.maxRadius) {
+      c.radius = Math.min(CONFIG.maxRadius, c.radius + growth);
+      c.mass = c.radius * c.radius;
+      if (c.radius >= CONFIG.maxRadius) (full = full || []).push(c);
+    }
+
+    c.x += c.vx * step;
+    c.y += c.vy * step;
+
+    // Walls. Reflect, then push back inside, so a cell can never settle just
+    // outside the edge and reflect on every frame.
+    if (c.x - c.radius < 0) {
+      c.x = c.radius;
+      const impact = Math.abs(c.vx);
+      c.vx = Math.abs(c.vx);
+      sound(c, impact, 0, c.y, 'breath');
+    } else if (c.x + c.radius > width) {
+      c.x = width - c.radius;
+      const impact = Math.abs(c.vx);
+      c.vx = -Math.abs(c.vx);
+      sound(c, impact, width, c.y, 'breath');
+    }
+    if (c.y - c.radius < 0) {
+      c.y = c.radius;
+      const impact = Math.abs(c.vy);
+      c.vy = Math.abs(c.vy);
+      sound(c, impact, c.x, 0, 'breath');
+    } else if (c.y + c.radius > height) {
+      c.y = height - c.radius;
+      const impact = Math.abs(c.vy);
+      c.vy = -Math.abs(c.vy);
+      sound(c, impact, c.x, height, 'breath');
+    }
+  }
+
+  // Cell against cell: an elastic exchange along the line between centres.
+  for (let i = 0; i < cells.length; i++) {
+    for (let j = i + 1; j < cells.length; j++) {
+      const a = cells[i], b = cells[j];
+      const dx = b.x - a.x, dy = b.y - a.y;
+      const distance = Math.hypot(dx, dy);
+      const touching = a.radius + b.radius;
+      if (distance === 0 || distance >= touching) continue;
+
+      const nx = dx / distance, ny = dy / distance;
+      const along = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny;
+
+      // Separate them whether or not they are closing, so they cannot overlap
+      // and grind against each other.
+      const overlap = touching - distance;
+      const share = overlap / (a.mass + b.mass);
+      a.x -= nx * share * b.mass;
+      a.y -= ny * share * b.mass;
+      b.x += nx * share * a.mass;
+      b.y += ny * share * a.mass;
+
+      if (along >= 0) continue;   // already moving apart
+
+      const impulse = (2 * along) / (a.mass + b.mass);
+      a.vx += impulse * b.mass * nx;
+      a.vy += impulse * b.mass * ny;
+      b.vx -= impulse * a.mass * nx;
+      b.vy -= impulse * a.mass * ny;
+
+      // Both cells sound, which is where the diads come from.
+      const hitX = a.x + nx * a.radius, hitY = a.y + ny * a.radius;
+      const impact = Math.abs(along);
+      sound(a, impact, hitX, hitY, 'bell');
+      sound(b, impact, hitX, hitY, 'bell');
+
+      // A hard enough meeting between two grown cells makes a third, and the
+      // child speaks in the same instant, so the birth is a chord rather than a
+      // note that arrives later.
+      const now = clock;
+      if (impact >= CONFIG.minImpact &&
+          // Stop short of the ceiling, so a burst always has room for its
+          // fragments. Breeding is what pushes against the cap; bursting is what
+          // gives the piece its variety, so bursting gets the headroom.
+          cells.length < CONFIG.maxCells - CONFIG.burstCount &&
+          a.radius >= CONFIG.breedMinRadius && b.radius >= CONFIG.breedMinRadius &&
+          now >= a.breedReadyAt && now >= b.breedReadyAt) {
+        a.breedReadyAt = now + CONFIG.breedCooldown;
+        b.breedReadyAt = now + CONFIG.breedCooldown;
+        const child = breed(a, b, hitX, hitY, nx, ny);
+        sound(child, impact, child.x, child.y, 'bell');
+      }
+    }
+  }
+
+  // One separation pass can leave a cell squeezed between two others, or a
+  // newborn touching a third cell it was not born from. A couple of extra
+  // position-only passes settle those without adding energy or sound.
+  separate();
+  separate();
+
+  for (const c of cells) {
+    const speed = Math.hypot(c.vx, c.vy);
+    if (speed > CONFIG.maxSpeed) {
+      const scale = CONFIG.maxSpeed / speed;
+      c.vx *= scale;
+      c.vy *= scale;
+    }
+  }
+
+  if (full) for (const c of full) burst(c);
+
+  for (let i = ripples.length - 1; i >= 0; i--) {
+    const r = ripples[i];
+    r.radius += CONFIG.rippleSpeed * step;
+    r.alpha -= CONFIG.rippleFade * step;
+    if (r.alpha <= 0) ripples.splice(i, 1);
+  }
+}
+
+// --- render ----------------------------------------------------------------
+
+function draw() {
+  ctx.fillStyle = CONFIG.background;
+  ctx.fillRect(0, 0, width, height);
+
+  ctx.strokeStyle = CONFIG.colour;
+  ctx.lineWidth = 1;
+  for (const r of ripples) {
+    ctx.globalAlpha = r.alpha;
+    ctx.beginPath();
+    ctx.arc(r.x, r.y, r.radius, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  ctx.globalAlpha = 1;
+  const now = clock;
+  for (const c of cells) {
+    // Fresh fragments burn brighter for a moment, so a burst reads as one event
+    // rather than three cells quietly appearing.
+    const spark = c.sparkUntil > now
+      ? (c.sparkUntil - now) / CONFIG.sparkSeconds
+      : 0;
+
+    // Outline plus a faint fill: a cell rather than a ball.
+    ctx.globalAlpha = 0.1 + spark * 0.5;
+    ctx.fillStyle = CONFIG.colour;
+    ctx.beginPath();
+    ctx.arc(c.x, c.y, c.radius, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.globalAlpha = 0.55 + spark * 0.45;
+    ctx.beginPath();
+    ctx.arc(c.x, c.y, c.radius, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+}
+
+// --- loop ------------------------------------------------------------------
+
+const FRAME = 1000 / 60;
+let last = null;
+
+function tick(now) {
+  if (last === null) last = now;
+  const step = Math.min((now - last) / FRAME, 3);
+  last = now;
+
+  update(step);
+  draw();
+  requestAnimationFrame(tick);
+}
+
+function begin() {
+  startAudio();
+  document.getElementById('start').classList.add('gone');
+}
+
+window.addEventListener('resize', resize);
+window.addEventListener('pointerdown', (e) => {
+  begin();
+  startHeld(spawnAt(e.clientX, e.clientY));
+});
+// Release wherever it happens, including outside the window, or the voice would
+// hang open forever.
+window.addEventListener('pointerup', releaseHeld);
+window.addEventListener('pointercancel', releaseHeld);
+window.addEventListener('blur', releaseHeld);
+window.addEventListener('keydown', begin);
+
+resize();
+seed();
+requestAnimationFrame(tick);
+</script>
+</body>
+</html>

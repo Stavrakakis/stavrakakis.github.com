@@ -34,7 +34,7 @@ window.PIECES = [
 
 | File | Job |
 | --- | --- |
-| `index.html` | Shell. Loads the manifest and fills the window with the newest piece in an iframe. Adds nothing over it but an archive link. |
+| `index.html` | Shell. Loads the manifest and fills the window with a piece in an iframe. Adds nothing over it but an archive link. |
 | `pieces.js` | The manifest. A script rather than JSON, so the pages still work when opened straight off the filesystem. |
 | `archive/index.html` | The list of everything, newest first. |
 | `site.css` | Chrome shared by the shell and the archive, with Noto Sans embedded. Pieces never load it. |
@@ -46,7 +46,11 @@ window.PIECES = [
 
 Both the shell and the archive sort by date at runtime, so the order of entries
 in `pieces.js` doesn't matter and the homepage can't go stale because a line was
-appended instead of prepended.
+appended instead of prepended. Pieces sharing a date tie, and the manifest order
+settles the tie.
+
+`window.HOME` in `pieces.js` pins which piece the homepage shows, currently
+`boids`. Set it to `null` and the homepage follows whichever piece is newest.
 
 ### The service worker
 
@@ -57,6 +61,27 @@ is now a kill switch: it clears every cache, unregisters itself and reloads any
 open page. Leave it there until stale registrations are certainly gone.
 
 ## Pieces
+
+### Chimes
+
+A generative music toy, at [`/chimes/`](https://stavrakakis.github.io/chimes/).
+Cells drift and bounce, and every collision sounds a note.
+
+- **A cell owns a note.** Pentatonic, so nothing that sounds together can clash.
+  Big cells speak low and small ones high, and a cell's pitch falls as it grows.
+- **Breeding.** Two grown cells meeting hard enough make a third, whose note is
+  the average of theirs, sounded in the same instant so a birth is a chord.
+- **Bursting.** A cell at full size explodes into three small fast ones, spread
+  either side of its note. This is what stops the screen silting up: one full
+  grown cell covers as much ground as fifteen newborns.
+- **Press and hold.** A press drops a voice where you click, its pitch set by
+  height. Holding swells it, and its sustained note descends as it grows.
+- **Two instruments.** Walls are breathy and blown; cells meeting each other are
+  struck, brighter, with a fifth stacked on top.
+
+There is no MIDI here: browsers have no synth and no soundfont, so every note is
+synthesised with the Web Audio API, reverb included, which is generated as
+decaying noise rather than shipped as a file.
 
 ### Boids
 

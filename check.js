@@ -46,14 +46,29 @@ for (const entry of fs.readdirSync(ROOT, { withFileTypes: true })) {
     'ORPHAN: ' + entry.name + '/index.html exists but is in no manifest entry, so nothing links to it');
 }
 
-// --- sorting picks the newest, whatever order the file is in ----------------
+// --- sorting, and the pinned homepage --------------------------------------
 const cmp = (a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0);
 const newest = pieces.slice().sort(cmp)[0];
-const newestFromReversed = pieces.slice().reverse().sort(cmp)[0];
 const trueNewest = pieces.reduce((a, b) => (a.date >= b.date ? a : b));
-check(newest.slug === trueNewest.slug && newestFromReversed.slug === trueNewest.slug,
-  'latest resolves to "' + newest.slug + '" from either file order',
+check(newest.date === trueNewest.date,
+  'sorting agrees with the newest date (' + newest.date + ')',
   'sorting disagrees with the actual newest date');
+
+// Equal dates tie, and Array.sort is stable, so the manifest order settles it.
+// Worth stating rather than assuming.
+const tied = pieces.filter(p => p.date === trueNewest.date);
+if (tied.length > 1) {
+  console.log('  note  ' + tied.length + ' pieces share the newest date (' + trueNewest.date +
+    '); manifest order breaks the tie, first wins');
+}
+
+const home = sandbox.window.HOME;
+if (home) {
+  check(slugs.has(home), 'homepage pinned to "' + home + '"',
+    'HOME is set to "' + home + '", which is not a slug in the manifest');
+} else {
+  console.log('  note  no HOME pin: the homepage shows the newest piece');
+}
 
 // --- the shell and archive use the same comparator --------------------------
 const shell = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
@@ -64,7 +79,9 @@ check(comparator.test(shell) && comparator.test(archive),
   'the two pages sort differently, so the archive could disagree with the homepage');
 
 check(/<iframe id="piece"/.test(shell) && /getElementById\('piece'\)\.src = latest\.slug/.test(shell),
-  'shell iframes the latest slug', 'shell does not point its iframe at the latest slug');
+  'shell iframes the chosen slug', 'shell does not point its iframe at a slug');
+check(/window\.HOME/.test(shell), 'shell honours the HOME pin',
+  'shell ignores HOME, so the homepage would follow the newest piece instead');
 check(/<script src="pieces\.js">/.test(shell), 'shell loads the manifest', 'shell does not load pieces.js');
 check(/<script src="\.\.\/pieces\.js">/.test(archive), 'archive loads the manifest', 'archive does not load pieces.js');
 check(!/innerHTML/.test(archive), 'archive builds its list with textContent, not innerHTML',
@@ -80,7 +97,9 @@ const loaders = [
   /<img[^>]+src=["']https?:\/\//i,
   /url\(\s*["']?https?:\/\//i,
 ];
-for (const rel of ['index.html', 'archive/index.html', 'site.css', 'pieces.js', 'boids/index.html']) {
+const chrome = ['index.html', 'archive/index.html', 'site.css', 'pieces.js'];
+const pieceFiles = pieces.map(p => p.slug + '/index.html');
+for (const rel of chrome.concat(pieceFiles)) {
   const body = fs.readFileSync(path.join(ROOT, rel), 'utf8');
   const hit = loaders.find(re => re.test(body));
   check(!hit, rel + ' loads nothing from another origin',
@@ -98,7 +117,7 @@ const METADATA_ALLOWED = [
   'https://schema.org',
   'https://github.com/Stavrakakis',
 ];
-for (const rel of ['index.html', 'archive/index.html', 'boids/index.html']) {
+for (const rel of ['index.html', 'archive/index.html'].concat(pieceFiles)) {
   const body = fs.readFileSync(path.join(ROOT, rel), 'utf8');
   const foreign = (body.match(/https?:\/\/[^\s"')]+/g) || [])
     .filter(u => !METADATA_ALLOWED.some(a => u.startsWith(a)))
@@ -120,8 +139,10 @@ check(/data:font\/woff2;base64,/.test(fs.readFileSync(path.join(ROOT, 'site.css'
 const pages = {
   'index.html': 'https://stavrakakis.github.io/',
   'archive/index.html': 'https://stavrakakis.github.io/archive/',
-  'boids/index.html': 'https://stavrakakis.github.io/boids/',
 };
+for (const piece of pieces) {
+  pages[piece.slug + '/index.html'] = 'https://stavrakakis.github.io/' + piece.slug + '/';
+}
 for (const [rel, canonical] of Object.entries(pages)) {
   const body = fs.readFileSync(path.join(ROOT, rel), 'utf8');
   const title = (body.match(/<title>([^<]*)<\/title>/) || [])[1] || '';
@@ -136,17 +157,21 @@ for (const [rel, canonical] of Object.entries(pages)) {
     rel + ' canonical points at ' + canonical,
     rel + ' has a missing or wrong canonical');
 }
-const piece = fs.readFileSync(path.join(ROOT, 'boids/index.html'), 'utf8');
-check(/<h1 [^>]*>Boids<\/h1>/.test(piece), 'the piece has a real h1',
-  'the piece has no h1, so its only text is invisible to a crawler');
-check(/<noscript>/.test(piece), 'the piece describes itself in a noscript block',
-  'the piece has no noscript text, so a crawler with JS off sees an empty page');
-check(/"@type": "SoftwareSourceCode"/.test(piece), 'the piece carries JSON-LD structured data',
-  'no structured data on the piece');
-check(fs.existsSync(path.join(ROOT, 'boids/preview.png')), 'preview image exists for og:image',
-  'og:image points at boids/preview.png, which does not exist');
-for (const tag of ['og:title', 'og:description', 'og:image', 'twitter:card']) {
-  check(piece.includes(tag), 'piece declares ' + tag, 'piece is missing ' + tag);
+for (const entry of pieces) {
+  const piece = fs.readFileSync(path.join(ROOT, entry.slug, 'index.html'), 'utf8');
+  const name = entry.slug;
+  check(new RegExp('<h1 [^>]*>' + entry.title + '</h1>').test(piece),
+    name + ': has a real h1', name + ': no h1, so its only text is invisible to a crawler');
+  check(/<noscript>/.test(piece), name + ': describes itself in a noscript block',
+    name + ': no noscript text, so a crawler with JS off sees an empty page');
+  check(/"@type": "SoftwareSourceCode"/.test(piece), name + ': carries structured data',
+    name + ': no structured data');
+  check(fs.existsSync(path.join(ROOT, entry.slug, 'preview.png')),
+    name + ': preview image exists', name + ': og:image points at a preview.png that is missing');
+  const missing = ['og:title', 'og:description', 'og:image', 'twitter:card']
+    .filter(tag => !piece.includes(tag));
+  check(missing.length === 0, name + ': declares og and twitter tags',
+    name + ': missing ' + missing.join(', '));
 }
 
 // --- robots and sitemap ---------------------------------------------------

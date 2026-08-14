@@ -81,12 +81,15 @@
 <script>
   'use strict';
 
-  // Newest first. Computed rather than declared, so the order of entries in
-  // pieces.js can never make the homepage show a stale piece.
+  // Newest first, computed rather than declared, so entry order can never make
+  // the homepage stale.
   const pieces = (window.PIECES || []).slice()
     .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
 
-  const latest = pieces[0];
+  // A pinned piece wins over the newest one. Falls back to newest if the pin is
+  // unset or names a slug that no longer exists.
+  const pinned = window.HOME && pieces.find(p => p.slug === window.HOME);
+  const latest = pinned || pieces[0];
   if (latest) {
     document.getElementById('piece').src = latest.slug + '/';
   } else {
