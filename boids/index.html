@@ -83,6 +83,26 @@
   canvas {
     display: block;
   }
+  /* The one thing on this page that talks to another origin. It has to take
+     clicks, so the bottom right corner will not drop food. */
+  #music {
+    position: fixed;
+    right: 24px;
+    bottom: 20px;
+    width: 320px;
+    max-width: calc(100% - 48px);
+    opacity: 0.85;
+    transition: opacity 0.2s;
+  }
+  #music:hover {
+    opacity: 1;
+  }
+  #music iframe {
+    display: block;
+    border: 0;
+    width: 100%;
+    height: 42px;
+  }
   noscript p {
     position: fixed;
     top: 56px;
@@ -97,6 +117,11 @@
 <body>
 <canvas id="stage"></canvas>
 <h1 id="title">Boids</h1>
+<div id="music">
+  <iframe src="https://bandcamp.com/EmbeddedPlayer/album=1506661310/size=small/bgcol=333333/linkcol=0f91ff/artwork=none/track=2297006553/transparent=true/"
+          title="Peggy's Dream by Martin Hayes and The Common Ground Ensemble"
+          seamless><a href="https://martinhayesfiddle.bandcamp.com/album/peggys-dream">Peggy&#39;s Dream by Martin Hayes &amp; The Common Ground Ensemble</a></iframe>
+</div>
 <noscript>
   <p>A boids flocking simulation, drawn on a canvas, so it needs JavaScript to
   run. Each bird follows three rules: steer towards the birds near it, match

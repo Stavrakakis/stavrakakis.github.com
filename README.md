@@ -8,8 +8,10 @@ Live at [stavrakakis.github.io](https://stavrakakis.github.io/).
 ## Adding a piece
 
 1. Make a directory named after the slug you want in the URL.
-2. Put a self-contained `index.html` in it: no dependencies, no build step, no
-   external requests.
+2. Put a self-contained `index.html` in it: no dependencies, no build step. Keep
+   external requests out unless there's a reason, and declare any embed in
+   `check.js` so it stays a deliberate choice (the boids page embeds a Bandcamp
+   player, which is the one exception so far).
 3. Add one line to `pieces.js`.
 4. Add a `<url>` block to `sitemap.xml`.
 5. Run `node check.js`.

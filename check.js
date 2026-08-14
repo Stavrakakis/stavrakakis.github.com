@@ -86,15 +86,32 @@ for (const rel of ['index.html', 'archive/index.html', 'site.css', 'pieces.js', 
   check(!hit, rel + ' loads nothing from another origin',
     rel + ' loads a remote resource, matching ' + hit);
 }
-// Any absolute URL that is not metadata should be on our own origin.
+// Third-party embeds are allowed, but only ones listed here, so that adding one
+// is a deliberate act rather than something that creeps in. Anything embedded
+// loads code from someone else's server and can set cookies.
+const EMBEDS_ALLOWED = [
+  'https://bandcamp.com/EmbeddedPlayer/',      // music player on the boids page
+  'https://martinhayesfiddle.bandcamp.com/',   // its fallback link
+];
+const METADATA_ALLOWED = [
+  'https://stavrakakis.github.io',
+  'https://schema.org',
+  'https://github.com/Stavrakakis',
+];
 for (const rel of ['index.html', 'archive/index.html', 'boids/index.html']) {
   const body = fs.readFileSync(path.join(ROOT, rel), 'utf8');
   const foreign = (body.match(/https?:\/\/[^\s"')]+/g) || [])
-    .filter(u => !u.startsWith('https://stavrakakis.github.io'))
-    .filter(u => !u.startsWith('https://schema.org'))
-    .filter(u => !u.startsWith('https://github.com/Stavrakakis'));
-  check(foreign.length === 0, rel + ' references no unexpected domains',
-    rel + ' references: ' + foreign.join(', '));
+    .filter(u => !METADATA_ALLOWED.some(a => u.startsWith(a)))
+    .filter(u => !EMBEDS_ALLOWED.some(a => u.startsWith(a)));
+  check(foreign.length === 0, rel + ' references no undeclared domains',
+    rel + ' references undeclared: ' + foreign.join(', '));
+
+  // Report the embeds it does have, so the cost is visible rather than implied.
+  const frames = (body.match(/<iframe[^>]+src="(https?:\/\/[^"]+)"/g) || []);
+  if (frames.length) {
+    console.log('  note  ' + rel + ' embeds ' + frames.length +
+      ' third-party frame(s): not self-contained, and it will phone home');
+  }
 }
 check(/data:font\/woff2;base64,/.test(fs.readFileSync(path.join(ROOT, 'site.css'), 'utf8')),
   'site.css embeds its font', 'site.css has no embedded font');
