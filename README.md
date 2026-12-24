@@ -43,6 +43,7 @@ window.PIECES = [
 | `sitemap.xml`, `robots.txt` | For search engines. The sitemap is hand-maintained. |
 | `check.js` | Pre-publish checks. Plain node, no dependencies: `node check.js`. |
 | `boids/preview.png` | The social preview image, rendered from the piece itself. |
+| `favicon.svg`, `favicon.ico`, `apple-touch-icon.png` | The icon: the six petals at the heart of a flower of life. The SVG is the source; the other two are rendered from it. |
 
 Both the shell and the archive sort by date at runtime, so the order of entries
 in `pieces.js` doesn't matter and the homepage can't go stale because a line was
