@@ -187,6 +187,14 @@ for (const p of pieces) {
 check(fs.readFileSync(path.join(ROOT, 'robots.txt'), 'utf8').includes('Sitemap: https://stavrakakis.github.io/sitemap.xml'),
   'robots.txt points at the sitemap', 'robots.txt does not reference the sitemap');
 
+// --- HTTPS ----------------------------------------------------------------
+// GitHub Pages does not enforce it for this site, so every page has to.
+for (const rel of ['index.html', 'archive/index.html'].concat(pieceFiles)) {
+  const head = fs.readFileSync(path.join(ROOT, rel), 'utf8').slice(0, 600);
+  check(head.includes("location.replace('https:' + location.href.slice(5))"), rel + ' sends plain HTTP visitors to HTTPS',
+    rel + ' is missing the HTTPS redirect at the top of its head');
+}
+
 // --- Pages housekeeping -----------------------------------------------------
 check(fs.existsSync(path.join(ROOT, '.nojekyll')), '.nojekyll present, Jekyll will not process the site',
   '.nojekyll missing: Jekyll will process the site and ignore underscore-prefixed directories');
