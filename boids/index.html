@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:; img-src 'self' data:; frame-src https://bandcamp.com; base-uri 'none'; form-action 'none'">
 <!-- GitHub Pages will not enforce HTTPS here, so ask for it ourselves. -->
 <script>if (location.protocol === 'http:' && location.hostname === 'stavrakakis.github.io') location.replace('https:' + location.href.slice(5));</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -124,6 +125,7 @@
 <h1 id="title">Boids</h1>
 <div id="music">
   <iframe src="https://bandcamp.com/EmbeddedPlayer/album=1506661310/size=small/bgcol=333333/linkcol=0f91ff/artwork=none/track=2297006553/transparent=true/"
+          sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox"
           title="Peggy's Dream by Martin Hayes and The Common Ground Ensemble"
           seamless><a href="https://martinhayesfiddle.bandcamp.com/album/peggys-dream">Peggy&#39;s Dream by Martin Hayes &amp; The Common Ground Ensemble</a></iframe>
 </div>

@@ -110,6 +110,7 @@ for (const rel of chrome.concat(pieceFiles)) {
 // loads code from someone else's server and can set cookies.
 const EMBEDS_ALLOWED = [
   'https://bandcamp.com/EmbeddedPlayer/',      // music player on the boids page
+  'https://bandcamp.com;',                     // the same player, in that page's security policy
   'https://martinhayesfiddle.bandcamp.com/',   // its fallback link
 ];
 const METADATA_ALLOWED = [
@@ -190,9 +191,16 @@ check(fs.readFileSync(path.join(ROOT, 'robots.txt'), 'utf8').includes('Sitemap: 
 // --- HTTPS ----------------------------------------------------------------
 // GitHub Pages does not enforce it for this site, so every page has to.
 for (const rel of ['index.html', 'archive/index.html'].concat(pieceFiles)) {
-  const head = fs.readFileSync(path.join(ROOT, rel), 'utf8').slice(0, 600);
+  const head = fs.readFileSync(path.join(ROOT, rel), 'utf8').slice(0, 1200);
   check(head.includes("location.replace('https:' + location.href.slice(5))"), rel + ' sends plain HTTP visitors to HTTPS',
     rel + ' is missing the HTTPS redirect at the top of its head');
+  // The policy has to come before anything that loads or runs.
+  const policy = head.indexOf('http-equiv="Content-Security-Policy" content="default-src \'none\'');
+  check(policy > 0 && policy < head.indexOf('<script'), rel + ' only loads what its security policy lists',
+    rel + ' has no Content-Security-Policy ahead of its first script');
+  const page = fs.readFileSync(path.join(ROOT, rel), 'utf8');
+  check((page.match(/<iframe[^>]+src="https?:[^>]*>/g) || []).every(f => /\ssandbox=/.test(f)), rel + ' has no unsandboxed third-party frame',
+    rel + ' embeds a third-party frame without a sandbox');
 }
 
 // --- Pages housekeeping -----------------------------------------------------
