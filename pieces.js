@@ -12,6 +12,7 @@
 // the site is opened straight off the filesystem, and these pages should stay
 // double-clickable.
 window.PIECES = [
+  { slug: 'piste', title: 'Piste', date: '2026-12-25' },
   { slug: 'chimes', title: 'Chimes', date: '2026-08-14' },
   { slug: 'boids', title: 'Boids', date: '2026-08-14' },
 ];

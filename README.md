@@ -11,7 +11,8 @@ Live at [stavrakakis.github.io](https://stavrakakis.github.io/).
 2. Put a self-contained `index.html` in it: no dependencies, no build step. Keep
    external requests out unless there's a reason, and declare any embed in
    `check.js` so it stays a deliberate choice (the boids page embeds a Bandcamp
-   player, which is the one exception so far).
+   player, and Piste carries a cut-down TensorFlow.js inside its own file; those
+   are the exceptions so far).
 3. Add one line to `pieces.js`.
 4. Add a `<url>` block to `sitemap.xml`.
 5. Run `node check.js`.
@@ -62,6 +63,40 @@ is now a kill switch: it clears every cache, unregisters itself and reloads any
 open page. Leave it there until stale registrations are certainly gone.
 
 ## Pieces
+
+### Piste
+
+A small ski resort to watch, at [`/piste/`](https://stavrakakis.github.io/piste/).
+Zoom, roam and follow people; there is nothing to control.
+
+- **Two nets each.** *Legs* (12 inputs, 10 hidden, 5 outputs) skis, deciding ten
+  times a second from what it can sense nearby. *Mind* (19, 12, 13) decides what to
+  do next: a run, the view, the lift, lunch, a snowman, skiing with friends.
+- **Evolved, not programmed.** Both were bred beforehand by keeping the best and
+  mutating them, and the weights are embedded in the page.
+- **Lessons.** Some people start as beginners, from the first few
+  generations. Anyone who keeps
+  falling can take a lesson over lunch or at the café: a copy of a better skier's legs, slightly
+  mutated, along with the colour of their jacket. That learning happens live and
+  resets on reload. Minds don't change while you watch.
+- **Style follows skill.** Frequent fallers snowplough down in slow zigzags. The
+  fewer falls someone has, the longer and rounder their turns, up to full carving.
+- **Holidays in groups.** Everyone is away with two to five friends of mixed
+  ability. Minds can choose to gather and ski down together, and to pull over and
+  wait for slower friends. That habit evolved: groups were scored together, and
+  most families of minds found that waiting pays. A few stayed loners.
+- **Restaurants and wildlife.** There is one restaurant on each run. Marmots and
+  deer follow a few simple rules, not nets, and keep clear of skiers.
+- **Mountain rescue.** Hit three trees in one run and a snowmobile comes up from the
+  village to fetch you down to the café.
+- **TensorFlow.js, on the CPU.** Every brain goes through in one batched
+  multiplication. Nets this small spend longer travelling to a GPU than they save
+  there. The bundle holds only the five operations used (Apache 2.0).
+- **A flat slope wrapped round a mountain.** Skiing is simulated on a flat map, which
+  is wrapped round a cone and viewed at an angle, with the snow shaded from its real
+  slope. No WebGL, just canvas.
+- **Still scenery is cached.** Snow, sky and distant trees are repainted only when
+  the camera moves.
 
 ### Chimes
 
