@@ -67,9 +67,12 @@ open page. Leave it there until stale registrations are certainly gone.
 ### Piste
 
 A small ski resort to watch, at [`/piste/`](https://stavrakakis.github.io/piste/).
-Zoom, roam and follow people; there is nothing to control.
+Turn the mountain, zoom in and follow people; there is nothing to control.
 
-- **Two nets each.** *Legs* (12 inputs, 10 hidden, 5 outputs) skis, deciding ten
+- **Twelve runs, three faces.** Each face has its own lift, village and four runs,
+  graded green, blue, red, black or off-piste. Steeper grades pull harder, moguls
+  knock people off balance if taken too fast, and deep snow is slow to turn in.
+- **Two nets each.** *Legs* (24 inputs, 10 hidden, 5 outputs) skis, deciding ten
   times a second from what it can sense nearby. *Mind* (19, 12, 13) decides what to
   do next: a run, the view, the lift, lunch, a snowman, skiing with friends.
 - **Evolved, not programmed.** Both were bred beforehand by keeping the best and
@@ -79,24 +82,29 @@ Zoom, roam and follow people; there is nothing to control.
   falling can take a lesson over lunch or at the café: a copy of a better skier's legs, slightly
   mutated, along with the colour of their jacket. That learning happens live and
   resets on reload. Minds don't change while you watch.
+- **Looking out for each other.** Six of the legs' inputs feel other people: which
+  way they are, how soon the two would meet and on which side they will pass.
+  Skiers who collide both go down, and the fall counts against the uphill one.
+  The nets were bred in crowds until they learned to steer clear.
 - **Style follows skill.** Frequent fallers snowplough down in slow zigzags. The
   fewer falls someone has, the longer and rounder their turns, up to full carving.
 - **Holidays in groups.** Everyone is away with two to five friends of mixed
   ability. Minds can choose to gather and ski down together, and to pull over and
   wait for slower friends. That habit evolved: groups were scored together, and
   most families of minds found that waiting pays. A few stayed loners.
-- **Restaurants and wildlife.** There is one restaurant on each run. Marmots and
+- **Restaurants and wildlife.** There are two restaurants on each face. Marmots and
   deer follow a few simple rules, not nets, and keep clear of skiers.
-- **Mountain rescue.** Hit three trees in one run and a snowmobile comes up from the
-  village to fetch you down to the café.
+- **Mountain rescue.** Hit three trees in one run and that face's snowmobile
+  comes up from the village to fetch you down to the café.
 - **TensorFlow.js, on the CPU.** Every brain goes through in one batched
   multiplication. Nets this small spend longer travelling to a GPU than they save
   there. The bundle holds only the five operations used (Apache 2.0).
-- **A flat slope wrapped round a mountain.** Skiing is simulated on a flat map, which
-  is wrapped round a cone and viewed at an angle, with the snow shaded from its real
-  slope. No WebGL, just canvas.
+- **Flat slopes wrapped round a mountain.** Skiing is simulated on flat maps, one for
+  each face, wrapped side by side round a cone. WebGL draws the snow, the moguls and
+  the distant trees; the people and everything near them are drawn on a 2D canvas on
+  top. Without WebGL there is a plainer mountain drawn on the canvas alone.
 - **Still scenery is cached.** Snow, sky and distant trees are repainted only when
-  the camera moves.
+  the camera moves or turns.
 
 ### Chimes
 

@@ -7,7 +7,7 @@
 <script>if (location.protocol === 'http:' && location.hostname === 'stavrakakis.github.io') location.replace('https:' + location.href.slice(5));</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Piste: a tiny ski resort where everyone has a neural net</title>
-<meta name="description" content="Ninety tiny skiers on a mountain you can roam. Each has its own neural nets, deciding how to ski and what to do next. Nobody is in control. Just watch.">
+<meta name="description" content="Tiny skiers on a 3D mountain you can turn. Each has its own neural nets, deciding how to ski and what to do next. Nobody is in control. Just watch.">
 <meta name="author" content="Nico Stavrakakis">
 <link rel="canonical" href="https://stavrakakis.github.io/piste/">
 <meta name="robots" content="index, follow, max-image-preview:large">
@@ -20,7 +20,7 @@
 <meta property="og:site_name" content="Nico Stavrakakis">
 <meta property="og:url" content="https://stavrakakis.github.io/piste/">
 <meta property="og:title" content="Piste: a tiny ski resort where everyone has a neural net">
-<meta property="og:description" content="Ninety tiny skiers on a mountain you can roam, each with its own neural nets deciding how to ski and what to do next.">
+<meta property="og:description" content="Tiny skiers on a 3D mountain you can turn, each with its own neural nets deciding how to ski and what to do next.">
 <meta property="og:image" content="https://stavrakakis.github.io/piste/preview.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -28,7 +28,7 @@
 
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Piste: a tiny ski resort where everyone has a neural net">
-<meta name="twitter:description" content="Ninety tiny skiers on a mountain you can roam, each with its own neural nets deciding how to ski and what to do next.">
+<meta name="twitter:description" content="Tiny skiers on a 3D mountain you can turn, each with its own neural nets deciding how to ski and what to do next.">
 <meta name="twitter:image" content="https://stavrakakis.github.io/piste/preview.png">
 
 <script type="application/ld+json">
@@ -37,7 +37,7 @@
   "@type": "SoftwareSourceCode",
   "name": "Piste",
   "headline": "Piste: a tiny ski resort where everyone has a neural net",
-  "description": "An artificial life ski resort in one self-contained HTML file. Every character has two small neural nets, evolved rather than programmed: one skis, sensing trees and logs, and one decides how to spend the day. Beginners learn by taking lessons from better skiers. Runs in one batched TensorFlow.js call.",
+  "description": "An artificial life ski resort in one self-contained HTML file. Every character has two small neural nets, evolved rather than programmed: one skis, sensing trees, logs and other skiers, and one decides how to spend the day. Beginners learn by taking lessons from better skiers. Runs in one batched TensorFlow.js call.",
   "programmingLanguage": "JavaScript",
   "runtimePlatform": "Web browser, HTML canvas",
   "codeRepository": "https://github.com/Stavrakakis/stavrakakis.github.io",
@@ -146,22 +146,24 @@
 </style>
 </head>
 <body>
-<canvas id="stage" role="img" aria-label="A mountain at dusk with a chairlift, restaurants, deer, marmots and ninety tiny skiers going about their day"></canvas>
+<canvas id="stage" role="img" aria-label="A mountain at dusk with a chairlift, restaurants, deer, marmots and a hundred and fifty tiny skiers going about their day"></canvas>
 <div id="hud">
   <h1 id="title">Piste</h1>
   <div id="stats"></div>
 </div>
-<div id="hint">Scroll or pinch to zoom, drag to roam, click someone to follow them</div>
+<div id="hint">Drag to turn the mountain, scroll or pinch to zoom, click someone to follow them</div>
 <div id="buttons">
   <button id="someone">Follow someone</button>
   <button id="quick" aria-pressed="false">Speed up</button>
+  <button id="left" aria-label="Turn the mountain one way">⟲</button>
+  <button id="right" aria-label="Turn the mountain the other way">⟳</button>
   <button id="whole">Whole mountain</button>
   <button id="out" aria-label="Zoom out">−</button>
   <button id="in" aria-label="Zoom in">+</button>
 </div>
 <noscript>
   <p id="fallback">A tiny ski resort, drawn on a canvas, so this needs JavaScript
-  to run. Ninety people ride the lift, ski, fall over, drink hot chocolate and
+  to run. A hundred and fifty people ride the lifts, ski, fall over, drink hot chocolate and
   build snowmen. They are on holiday in groups, stop for
   lunch half way down and wait for slower friends. Nobody is in control: each has two small neural nets, one that
   skis and one that decides what to do next. Beginners snowplough down in
@@ -477,12 +479,15 @@ Hi, looks like you are running TensorFlow.js in Node.js. To speed things up dram
 // Every tunable lives here. Edit and reload. Distances are in slope units,
 // about ten to the metre; y runs downhill from the summit at 0.
 const CONFIG = {
-  people: 90,
+  people: 150,
   seed: 11,             // the mountain itself; change it for different trees
   length: 3600,         // summit to base
   decideEvery: 6,       // steps between ski decisions, so ten a second
   rays: [-1.25, -0.7, -0.32, 0, 0.32, 0.7, 1.25],  // radians off the heading
   sight: 200,           // how far a skier can feel
+  company: { reach: 170, ahead: 1.6, room: 34, sectors: [-1.1, -0.35, 0.35, 1.1] },  // feeling for other skiers
+  feel: 75,             // how far off a mogul can be felt
+  bump: 9,              // closer than this and two skiers have collided
 
   gravity: 95,
   drag: 0.72,
@@ -496,7 +501,6 @@ const CONFIG = {
   downFor: 2.6,         // seconds sprawled after a fall
 
   rescueAfter: 3,       // trees hit in one run before the snowmobile is called
-  snowmobiles: 2,
   groupSize: [3, 6],    // friends on holiday together, of all abilities
   patience: 40,         // seconds anyone will stand about waiting for friends
   liftSpeed: 72,
@@ -512,11 +516,11 @@ const DT = 1 / 60;
 
 // Two small feed-forward nets each. "Legs" runs ten times a second while
 // skiing. "Mind" runs whenever someone is standing about wondering what next.
-const LEGS = { inputs: 12, hidden: 10, outputs: 5 };
+const LEGS = { inputs: 24, hidden: 10, outputs: 5 };
 const MIND = { inputs: 19, hidden: 12, outputs: 13 };
 const MOVES = ['left', 'glide', 'right', 'jump', 'brake'];
 const LEFT = 0, GLIDE = 1, RIGHT = 2, JUMP = 3, BRAKE = 4;
-const PLANS = ['ski the woods', 'ski the wide run', 'ski the logs', 'admire the view', 'ski with the group',
+const PLANS = ['go off-piste', 'cruise an easy run', 'ski something steep', 'admire the view', 'ski with the group',
   'ride the lift', 'hot chocolate', 'build a snowman', 'throw snowballs', 'meet the group',
   'stop for lunch', 'wait for the group', 'ski on'];
 const VIEW = 3, GATHER = 4, RIDE = 5, CAFE = 6, SNOWMAN = 7, SNOWBALL = 8, MEET = 9, LUNCH = 10, WAIT = 11, ONWARD = 12;
@@ -555,28 +559,93 @@ const L = CONFIG.length;
 const BASE = { left: -760, right: 760, top: L - 60, bottom: L + 110 };
 const LIFT = { x0: 330, y0: L + 20, x1: 46, y1: 26 };
 const CAFE_AT = { x: -330, y: L + 10 };
-const halfWidth = y => 130 + Math.pow(Math.max(0, y) / L, 0.85) * 1250;
+const halfWidth = y => 130 + Math.pow(Math.max(0, y) / L, 0.85) * 1750;
 
-// Three ways down, all leaving the summit and all ending at the village.
+// The map is really three maps, one for each face of the mountain, that meet at
+// the summit. Each has its own lift, base and four runs. On a face, x is measured
+// across from its middle, and the whole lot is wrapped round a cone, which is
+// how a place on one face can be put in terms of another.
+const PEAK = -210, NECK = 260;
+const FACES = ['Village side', 'Sunny side', 'North side'];
+const faceAngle = f => f * Math.PI * 2 / FACES.length;
+const PROFILE = { from: PEAK, step: 10, r: [], h: [] };
+{
+  const steep = y => 1.02 * Math.pow(Math.max(0, 1 - Math.max(0, y) / (L + 60)), 0.5);
+  let r = NECK, h = 0;
+  const below = [];
+  for (let y = 0; y <= L + 1700; y += PROFILE.step) {
+    below.push([r, h]);
+    r += Math.cos(steep(y)) * PROFILE.step;
+    h -= Math.sin(steep(y)) * PROFILE.step;
+  }
+  for (let y = PEAK; y < 0; y += PROFILE.step) {
+    const f = 1 - y / PEAK;               // 0 at the very tip, 1 at the shoulders
+    PROFILE.r.push(NECK * Math.pow(f, 1.25));
+    PROFILE.h.push(-h + 410 * Math.pow(1 - f, 1.06));
+  }
+  for (const [br, bh] of below) { PROFILE.r.push(br); PROFILE.h.push(bh - h); }
+}
+function profile(list, y) {
+  const i = Math.max(0, Math.min(list.length - 1.001, (y - PROFILE.from) / PROFILE.step)), k = Math.floor(i);
+  return list[k] + (list[k + 1] - list[k]) * (i - k);
+}
+const radiusAt = y => profile(PROFILE.r, Math.max(0, y));
+// The same spot, measured from the middle of another face. Only for the summit.
+function changeFace(p, face) {
+  if (face === p.face) return;
+  const r = radiusAt(p.y), a = p.x / r + faceAngle(p.face) - faceAngle(face);
+  p.x = Math.atan2(Math.sin(a), Math.cos(a)) * r;
+  p.face = face;
+}
+
+// Harder grades fall away more steeply and wind about less.
+const GRADES = {
+  green: { level: 0, pull: 0.66, wind: 110, bends: 15 },
+  blue: { level: 1, pull: 0.82, wind: 60, bends: 10 },
+  red: { level: 2, pull: 1, wind: 45, bends: 17 },
+  black: { level: 3, pull: 1.2, wind: 12, bends: 9 },
+  'off-piste': { level: 2, pull: 0.95, wind: 50, bends: 22 },
+};
 const RUNS = [
-  { name: 'The Woods', half: 80, x: t => -Math.sin(Math.PI * t) * 620 + 60 * Math.sin(t * 22) * Math.sin(Math.PI * t) },
-  { name: 'The Wide One', half: 130, x: t => 190 * Math.sin(t * 9) * Math.sin(Math.PI * t) },
-  { name: 'The Logs', half: 95, x: t => Math.sin(Math.PI * t) * 640 + 70 * Math.sin(t * 17) * Math.sin(Math.PI * t) },
+  { name: 'The Woods', grade: 'off-piste', half: 100, trees: 0.1 },
+  { name: 'The Wide One', grade: 'blue', half: 125 },
+  { name: 'Daisy', grade: 'green', half: 130 },
+  { name: 'The Logs', grade: 'red', half: 90, logs: true },
+  { name: 'The Bumps', grade: 'black', half: 84, moguls: [[850, 1750], [2050, 2950]] },
+  { name: 'Buttercup', grade: 'green', half: 130 },
+  { name: 'Long Way Round', grade: 'blue', half: 120 },
+  { name: 'Kestrel', grade: 'red', half: 90, moguls: [[2250, 2750]] },
+  { name: "Stag's Leap", grade: 'red', half: 90, logs: true },
+  { name: 'Juniper', grade: 'blue', half: 120 },
+  { name: 'The Chute', grade: 'black', half: 62, moguls: [[1700, 2500]] },
+  { name: 'Powder Bowl', grade: 'off-piste', half: 120, trees: 0.04 },
 ];
+RUNS.forEach((run, i) => {
+  const { wind, bends } = GRADES[run.grade], across = [-780, -290, 430, 850][i % 4];
+  run.face = Math.floor(i / 4);
+  run.kind = run.grade === 'off-piste' ? 0 : GRADES[run.grade].level < 2 ? 1 : 2;   // which plan it answers to
+  run.x = t => across * Math.sin(0.82 * Math.PI * t) + wind * Math.sin(t * bends + i) * Math.sin(Math.PI * t);
+});
 const laneX = (run, y) => RUNS[run].x(Math.max(0, Math.min(1, y / L)));
+const onFace = RUNS.map((_, k) => k).reduce((a, k) => { a[RUNS[k].face].push(k); return a; }, FACES.map(() => []));
 const liftX = y => LIFT.x1 + (LIFT.x0 - LIFT.x1) * (y - LIFT.y1) / (LIFT.y0 - LIFT.y1);
 
-// A restaurant part way down each run, and places where a group might regroup.
+// Two restaurants on each face, and places where a group might regroup.
 const HUTS = [
   { name: 'The Pine Marten', run: 0, y: 1560, side: -1 },
   { name: 'Halfway House', run: 1, y: 1900, side: -1 },
-  { name: 'The Last Log', run: 2, y: 2230, side: 1 },
+  { name: 'The Sundial', run: 5, y: 1750, side: -1 },
+  { name: 'The Eyrie', run: 7, y: 1950, side: -1 },
+  { name: 'The Old Antler', run: 8, y: 1700, side: 1 },
+  { name: 'Snowdrop', run: 9, y: 2050, side: 1 },
 ];
-for (const h of HUTS) h.x = laneX(h.run, h.y) + h.side * (RUNS[h.run].half + 62);
-const STOPS = RUNS.map((_, run) => {
-  const hut = HUTS.find(h => h.run === run);
-  return [{ y: hut.y - 780 }, { y: hut.y - 70, hut }, { y: hut.y + 700 }];
-});
+for (const h of HUTS) {
+  h.x = laneX(h.run, h.y) + h.side * (RUNS[h.run].half + 62);
+  h.face = RUNS[h.run].face;
+  RUNS[h.run].hut = h;
+}
+const STOPS = RUNS.map(({ hut }) => hut ? [{ y: hut.y - 780 }, { y: hut.y - 70, hut }, { y: hut.y + 700 }] : [{ y: 1100 }, { y: 2500 }]);
+const hutsOn = face => HUTS.filter(h => h.face === face);
 
 // Things are filed in bands down the slope, so a skier only ever looks at the
 // few bands it can see.
@@ -586,31 +655,39 @@ function file(bands, thing) {
   (bands[b] = bands[b] || []).push(thing);
 }
 
-function makeMountain(seed) {
-  const rng = makeRng(seed);
-  const m = { trees: [], logs: [], pylons: [], count: 0 };
+function makeFace(seed, face) {
+  const rng = makeRng(seed + face * 101), lanes = onFace[face], huts = hutsOn(face);
+  const m = { face, trees: [], logs: [], pylons: [], moguls: [], count: 0 };
   for (let y = 330; y < L - 100; y += 410) {
     const p = { x: liftX(y), y, r: 5, pylon: true };
     m.pylons.push(p);
     file(m.trees, p);
   }
-  const logYs = [];
-  for (let y = 620; y < L - 420; y += 430 + rng() * 160) {
-    const x = laneX(2, y), half = RUNS[2].half + 14;
-    file(m.logs, { x1: x - half, x2: x + half, y });
-    logYs.push(y);
+  for (const k of lanes) {
+    const run = RUNS[k];
+    if (run.logs) for (let y = 620; y < L - 420; y += 720 + rng() * 200) {
+      const x = laneX(k, y), half = run.half + 14;
+      if (!run.hut || Math.abs(y - run.hut.y) > 90) file(m.logs, { x1: x - half, x2: x + half, y });
+    }
+    // Moguls grow in staggered rows, as skiers all turn in the same places.
+    for (const [from, to] of run.moguls || []) {
+      for (let y = from, i = 0; y < to; y += 40, i++) {
+        const n = Math.floor(run.half / 46);
+        for (let j = -n - 1; j <= n; j++) {
+          const off = (j + (i % 2 ? 0.5 : 0) + (i % 2 ? 0 : 0.0)) * 46;
+          if (Math.abs(off) < run.half) file(m.moguls, { x: laneX(k, y) + off + rng() * 8 - 4, y: y + rng() * 8 - 4, r: 13 + rng() * 3 });
+        }
+      }
+    }
   }
-  for (let i = 0; i < 5200; i++) {
+  for (let i = 0; i < 6200; i++) {
     const y = 150 + Math.pow(rng(), 0.8) * (L - 330);
-    const w = halfWidth(y) - 24;
-    const x = (rng() * 2 - 1) * w;
-    const r = 9 + rng() * 7;
+    const x = (rng() * 2 - 1) * (halfWidth(y) - 24), r = 9 + rng() * 7;
     if (Math.abs(x - liftX(y)) < 26 + r) continue;
     let clear = true;
-    for (let k = 0; k < 3; k++) {
-      const off = Math.abs(x - laneX(k, y));
-      // The Woods earn their name: some trees stand on the run itself.
-      if (off < RUNS[k].half + r && !(k === 0 && y > 500 && rng() < 0.16)) clear = false;
+    for (const k of lanes) {
+      // Off-piste earns its name: some trees stand on the run itself.
+      if (Math.abs(x - laneX(k, y)) < RUNS[k].half + r && !(RUNS[k].trees && y > 500 && rng() < RUNS[k].trees)) clear = false;
     }
     if (!clear) continue;
     const b = Math.floor(y / BAND);
@@ -624,10 +701,10 @@ function makeMountain(seed) {
     m.count++;
   }
   // Clear a terrace for each restaurant, and a path to its door.
-  m.trees = m.trees.map(band => band.filter(t => t.pylon || HUTS.every(h => Math.abs(t.x - h.x) > 78 || t.y < h.y - 60 || t.y > h.y + 80)));
-  m.logs = m.logs.map(band => band.filter(l => HUTS.every(h => h.run !== 2 || Math.abs(l.y - h.y) > 90)));
+  m.trees = m.trees.map(band => band.filter(t => t.pylon || huts.every(h => Math.abs(t.x - h.x) > 78 || t.y < h.y - 60 || t.y > h.y + 80)));
   return m;
 }
+const makeMountain = seed => FACES.map((_, f) => makeFace(seed, f));
 
 // --- people ----------------------------------------------------------------
 
@@ -636,11 +713,13 @@ const NAMES = ('Ada Alma Anton Astrid Basil Bea Bjorn Bruno Cleo Clem Cosmo Dora
   'Juno Kit Klaus Lars Lena Leo Linus Lotte Lou Luca Mabel Mae Magnus Margo Matteo Maud Mika Milo Mina ' +
   'Moss Nell Nils Noor Olive Olga Oona Orla Oscar Otis Otto Pia Pip Posy Quinn Ravi Remy Rosa Rufus ' +
   'Runa Sage Sami Signe Sol Stella Sven Tess Theo Tilda Toby Ulla Uma Vera Viggo Wilf Willa Wren Yuki ' +
-  'Zeno Zia').split(' ');
+  'Zeno Zia Abel Aida Alba Alfie Amos Anya Arlo Asa Aria Bram Cora Dina Edda Eero Elin Emil Eva Ezra Fay Flo Gaia ' +
+  'Hans Hedy Hope Ilse Isla Jan Jora Kaia Kai Karl Lola Liv Max Mira Nora Nico Odin Olle Oda Per Petra Rafe Rhea Romy ' +
+  'Rolf Saga Sam Senna Siri Sybil Tara Tove Una Vito Wanda').split(' ');
 
 function makePerson(i, legs, mind, rng) {
   return {
-    id: i, name: NAMES[i * 37 % NAMES.length], hue: rng() * 360, legs, mind,
+    id: i, face: 0, shake: 0, deep: false, name: NAMES[i * 37 % NAMES.length], hue: rng() * 360, legs, mind,
     // Tastes never change, and the mind can feel them, so one good mind
     // still leads different people to different days.
     taste: { thrill: rng(), cosy: rng(), play: rng(), social: rng() },
@@ -649,7 +728,7 @@ function makePerson(i, legs, mind, rng) {
     stale: new Float32Array(PLANS.length),  // how recently each thing was done
     x: 0, y: 0, angle: 0, speed: 0, steer: 0, turn: 0, brake: 0, vx: 0, vy: 0, air: 0, rest: 0, grace: 0, time: rng() * 10,
     state: 'idle', wait: 0, plan: -1, run: 0, move: GLIDE,
-    falls: 0, runs: 0, fallsThisRun: 0, crashes: 0, clumsy: 1, style: 1, lessons: 0, teacher: '',
+    sees: [], bumps: 0, falls: 0, runs: 0, fallsThisRun: 0, crashes: 0, clumsy: 1, style: 1, lessons: 0, teacher: '',
     legsIn: new Float32Array(LEGS.inputs), legsHid: new Float32Array(LEGS.hidden), legsOut: new Float32Array(LEGS.outputs),
     mindIn: new Float32Array(MIND.inputs), mindHid: new Float32Array(MIND.hidden), mindOut: new Float32Array(MIND.outputs),
     trail: [],
@@ -676,27 +755,31 @@ function lineX(p, y) {
   return laneX(p.run, y) + RUNS[p.run].half * width * (zigzag + (swing - zigzag) * s);
 }
 
+const close = [];        // trees within reach, sifted once per look
 function senseSlope(p, m) {
-  const reach = CONFIG.sight, input = p.legsIn, n = CONFIG.rays.length;
+  const reach = CONFIG.sight, input = p.legsIn, n = CONFIG.rays.length, feel = CONFIG.feel;
   const from = Math.floor((p.y - 60) / BAND);
   const to = Math.floor((p.y + reach + 20) / BAND);
   const wall = halfWidth(p.y);
+  close.length = 0;
+  for (let b = from; b <= to; b++) {
+    for (const t of m.trees[b] || []) {
+      const tx = t.x - p.x, ty = t.y - p.y;
+      if (tx * tx + ty * ty < (reach + 24) * (reach + 24)) close.push(t);
+    }
+  }
   for (let i = 0; i < n; i++) {
     const a = p.angle + CONFIG.rays[i];
     const dx = Math.sin(a), dy = Math.cos(a);
     let d = reach;
     if (dx > 1e-3) d = Math.min(d, (wall - p.x) / dx);
     else if (dx < -1e-3) d = Math.min(d, (-wall - p.x) / dx);
-    for (let b = from; b <= to; b++) {
-      const band = m.trees[b];
-      if (!band) continue;
-      for (const t of band) {
-        const tx = t.x - p.x, ty = t.y - p.y;
-        const along = tx * dx + ty * dy;
-        if (along <= 0 || along > d + t.r) continue;
-        const off = tx * dy - ty * dx, r = t.r + 5;
-        if (off * off < r * r) d = Math.min(d, along - Math.sqrt(r * r - off * off));
-      }
+    for (const t of close) {
+      const tx = t.x - p.x, ty = t.y - p.y;
+      const along = tx * dx + ty * dy;
+      if (along <= 0 || along > d + t.r) continue;
+      const off = tx * dy - ty * dx, r = t.r + 5;
+      if (off * off < r * r) d = Math.min(d, along - Math.sqrt(r * r - off * off));
     }
     input[i] = 1 - Math.max(0, d) / reach;
   }
@@ -711,19 +794,68 @@ function senseSlope(p, m) {
   input[n + 2] = p.angle / CONFIG.maxAngle;
   input[n + 3] = p.speed / 150;
   input[n + 4] = p.air > 0 ? 1 : 0;
+  // Then the snow itself: moguls to the left, straight on and to the right, how
+  // steep it is, whether it is deep, and how close they are to losing balance.
+  const from6 = 18;
+  input[from6] = input[from6 + 1] = input[from6 + 2] = 0;
+  for (let b = Math.floor((p.y - 20) / BAND); b <= Math.floor((p.y + feel) / BAND); b++) {
+    for (const q of m.moguls[b] || []) {
+      const dx = q.x - p.x, dy = q.y - p.y, d = Math.sqrt(dx * dx + dy * dy);
+      if (d > feel) continue;
+      const side = Math.atan2(dx, dy) - p.angle;
+      if (Math.abs(side) > 1.2) continue;
+      const k = from6 + (side < -0.22 ? 0 : side > 0.22 ? 2 : 1);
+      input[k] = Math.max(input[k], 1 - d / feel);
+    }
+  }
+  input[from6 + 3] = (GRADES[RUNS[p.run].grade].pull - 0.9) * 2;
+  input[from6 + 4] = p.deep ? 1 : 0;
+  input[from6 + 5] = p.shake;
+}
+
+// Other people on the piste. What matters is less how near someone is than
+// whether the two of you are about to meet, so each is felt by where they will
+// be at the closest moment. Five inputs say which way they are, from hard left
+// to hard right, and a sixth says on which side they are going to pass.
+const onPiste = q => q.state === 'ski' || q.state === 'fallen' || q.state === 'halt' || q.state === 'wait' || q.state === 'hurt';
+const goingX = q => q.state === 'fallen' ? q.vx : q.state === 'ski' || q.state === 'halt' ? Math.sin(q.angle) * q.speed : 0;
+const goingY = q => q.state === 'fallen' ? q.vy : q.state === 'ski' || q.state === 'halt' ? Math.cos(q.angle) * q.speed : 0;
+
+function sensePeople(p, others) {
+  const { reach, ahead, room, sectors } = CONFIG.company, input = p.legsIn, first = 12;
+  const cos = Math.cos(p.angle), sin = Math.sin(p.angle), vx = goingX(p), vy = goingY(p);
+  for (let i = 0; i < 6; i++) input[first + i] = 0;
+  p.sees.length = 0;
+  let most = 0;
+  for (const q of others) {
+    const dx = q.x - p.x, dy = q.y - p.y, d2 = dx * dx + dy * dy;
+    if (q === p || q.face !== p.face || d2 > reach * reach) continue;
+    const bearing = Math.atan2(dx * cos - dy * sin, dx * sin + dy * cos);
+    if (Math.abs(bearing) > 2) continue;             // no eyes in the back of the head
+    const wx = goingX(q) - vx, wy = goingY(q) - vy;
+    const soon = Math.max(0, Math.min(ahead, -(dx * wx + dy * wy) / (wx * wx + wy * wy + 1)));
+    const mx = dx + wx * soon, my = dy + wy * soon, miss = Math.sqrt(mx * mx + my * my);
+    const danger = Math.max(0, 1 - miss / room) * (1 - 0.6 * soon / ahead);
+    if (danger <= 0) continue;
+    let k = 0;
+    while (k < 4 && bearing > sectors[k]) k++;
+    input[first + k] = Math.max(input[first + k], danger);
+    if (danger > most) { most = danger; input[first + 5] = danger * Math.max(-1, Math.min(1, (mx * cos - my * sin) / 12)); }
+    p.sees.push({ who: q, danger });
+  }
 }
 
 function senseLife(p, world) {
   const i = p.mindIn, place = placeOf(p), menu = MENU[place], n = p.friends.length;
   const share = test => p.friends.filter(test).length / n;
-  const hut = place === 'piste' ? HUTS[p.run] : null;
+  const hut = place === 'piste' ? RUNS[p.run].hut : null;
   i[0] = place === 'top' ? 1 : 0;
   i[1] = place === 'piste' ? 1 : 0;
   i[2] = p.energy * 2 - 1;
   i[3] = p.warmth * 2 - 1;
   for (let k = 0; k < 5; k++) i[4 + k] = k < menu.length ? p.stale[menu[k]] : 0;
-  i[9] = Math.min(1, world.queue.length / 20);
-  i[10] = Math.min(1, hut ? hut.inside / 10 : world.inCafe / 20);
+  i[9] = Math.min(1, world.lifts[p.face].queue.length / 12);
+  i[10] = Math.min(1, hut ? hut.inside / 10 : world.inCafe[p.face] / 12);
   i[11] = Math.min(1.5, p.clumsy);
   i[12] = p.taste.thrill * 2 - 1;
   i[13] = p.taste.cosy * 2 - 1;
@@ -746,6 +878,21 @@ function decide(p) {
   const l = Math.exp(o[LEFT] - o[best]), g = Math.exp(o[GLIDE] - o[best]), r = Math.exp(o[RIGHT] - o[best]);
   p.steer = (r - l) / (l + g + r);
 }
+
+// Which run answers to a plan, for someone this good. People go a little beyond
+// what they find easy when they fancy something steep, and like a change.
+function pickRun(p, plan, rng) {
+  const able = p.clumsy > 1.6 ? 0 : p.clumsy > 1 ? 1 : p.clumsy > 0.5 ? 2 : 3;
+  const fits = RUNS.map((_, k) => k).filter(k => {
+    const { kind, grade } = RUNS[k], { level } = GRADES[grade];
+    if (plan === 0) return able ? kind === 0 : level === 0;
+    if (plan === 1) return kind && level <= Math.min(2, able) && level >= able - 2;
+    return able ? kind === 2 && level >= Math.min(3, able + 1) - (able < 3 ? 1 : 0) && level <= able + 1 : level === 1;
+  });
+  const fresh = fits.filter(k => k !== p.run), list = fresh.length ? fresh : fits;
+  return list[Math.floor(rng() * list.length)];
+}
+const startX = run => (run % 4 - 1.5) * 34;
 
 // The best-scoring thing that can actually be done from here.
 function choosePlan(p) {
@@ -800,20 +947,20 @@ function stepGroups(world) {
   }
 }
 
-// Mixed abilities take the easy run; a strong party goes for what it fancies.
+// Mixed abilities take something easier; a strong party goes for what it fancies.
 // The best skier leads, and the rest follow the same line down.
 function setOff(members, world) {
   const mean = f => members.reduce((s, p) => s + f(p), 0) / members.length;
   const weakest = Math.max(...members.map(p => p.clumsy));
-  const run = weakest > 1 ? 1 : mean(p => p.taste.thrill) > 0.5 ? 2 : 0;
+  const run = pickRun({ clumsy: (weakest + mean(p => p.clumsy)) / 2, run: members[0].run }, mean(p => p.taste.thrill) > 0.5 ? 2 : world.rng() < 0.5 ? 0 : 1, world.rng);
   members.sort((a, b) => a.clumsy - b.clumsy);
   const party = { run, members, home: 0 };
   members.forEach((p, k) => {
-    startPlan(p, run, world);
+    startPlan(p, RUNS[run].kind, world, run);
     p.plan = GATHER;
     p.party = party;
     p.phase = members[0].id * 2.4;
-    p.tx = (run - 1) * 34 + (k % 2 ? 9 : -9);
+    p.tx = startX(run) + (k % 2 ? 9 : -9);
     p.ty = 88 - k * 7;
     p.then = 'ready';
     p.wait = 0.4 + k * 1.1;
@@ -845,20 +992,22 @@ function walkTo(p, x, y, then) {
   p.tx = x; p.ty = y; p.then = then;
 }
 
-function startPlan(p, plan, world) {
+function startPlan(p, plan, world, run) {
   const rng = world.rng;
   p.party = null;
   p.phase = p.id * 2.4;
   p.plan = plan;
   if (plan < VIEW) {
-    p.run = plan;
+    p.run = run === undefined ? pickRun(p, plan, rng) : run;
+    changeFace(p, RUNS[p.run].face);
     p.fallsThisRun = 0;
     p.home = 0;
     p.runStart = p.time;
-    walkTo(p, (rng() - 0.5) * 60 + (plan - 1) * 34, 74 + rng() * 14, 'ski');
+    walkTo(p, (rng() - 0.5) * 60 + startX(p.run), 74 + rng() * 14, 'ski');
   } else if (plan === VIEW) {
     walkTo(p, -30 - rng() * 60, 12 + rng() * 16, 'view');
   } else if (plan === GATHER) {
+    changeFace(p, p.friends.concat(p).reduce((a, q) => Math.min(a, q.id), 999) % 3);   // the group's own corner
     walkTo(p, 84 + rng() * 34, 62 + rng() * 26, 'gather');
   } else if (plan === MEET) {
     const at = p.friends.concat(p).reduce((a, q) => Math.min(a, q.id), 999);   // each group has its spot
@@ -869,9 +1018,9 @@ function startPlan(p, plan, world) {
     walkTo(p, CAFE_AT.x + (rng() - 0.5) * 20, CAFE_AT.y + 8, 'cafe');
   } else if (plan === SNOWMAN) {
     // Help finish one if there is one on the go, otherwise start another.
-    let man = world.snowmen.find(s => s.size < 1 && s.hands < 3);
+    let man = world.snowmen.find(s => s.face === p.face && s.size < 1 && s.hands < 3);
     if (!man) {
-      man = { x: -160 + rng() * 360, y: L + 50 + rng() * 46, size: 0, hands: 0, age: 0 };
+      man = { face: p.face, x: -160 + rng() * 360, y: L + 50 + rng() * 46, size: 0, hands: 0, age: 0 };
       world.snowmen.push(man);
     }
     man.hands++;
@@ -889,11 +1038,11 @@ function arrive(p, world) {
   if (p.state === 'ski') { p.style = styleOf(p); p.crashes = 0; p.stopAt = 0; p.speed = 25; p.steer = p.turn = p.brake = 0; p.air = 0; p.rest = 0.3; p.grace = 0.5; p.move = GLIDE; }
   else if (p.state === 'ready') ready(p);
   else if (p.state === 'gather' || p.state === 'meet') p.since = p.time;
-  else if (p.state === 'lunch') { p.wait = 24 + rng() * 12; p.hunger = { energy: p.energy, warmth: p.warmth }; HUTS[p.run].inside++; p.trail.length = 0; }
+  else if (p.state === 'lunch') { p.wait = 24 + rng() * 12; p.hunger = { energy: p.energy, warmth: p.warmth }; RUNS[p.run].hut.inside++; p.trail.length = 0; }
   else if (p.state === 'resume') getUp(p);
   else if (p.state === 'view') p.wait = 5 + rng() * 6;
-  else if (p.state === 'queue') world.queue.push(p);
-  else if (p.state === 'cafe') { p.wait = 14 + rng() * 10; p.hunger = { energy: p.energy, warmth: p.warmth }; world.inCafe++; }
+  else if (p.state === 'queue') world.lifts[p.face].queue.push(p);
+  else if (p.state === 'cafe') { p.wait = 14 + rng() * 10; p.hunger = { energy: p.energy, warmth: p.warmth }; world.inCafe[p.face]++; }
   else if (p.state === 'snowman') p.wait = 9 + rng() * 4;
   else if (p.state === 'snowball') { p.wait = 7 + rng() * 4; p.throwIn = 0.6; }
   else p.wait = 0.8 + rng() * 2;
@@ -905,8 +1054,8 @@ function ready(p) {
 }
 
 function finishRun(p, world) {
-  const base = [1.6 + 1.8 * p.taste.thrill, 1.9, 1.3 + 2.3 * p.taste.thrill][p.run];
-  enjoy(p, p.run, Math.max(-0.5, base - 0.45 * p.fallsThisRun));
+  const base = [1.6 + 1.8 * p.taste.thrill, 1.9, 1.3 + 2.3 * p.taste.thrill][RUNS[p.run].kind];
+  enjoy(p, RUNS[p.run].kind, Math.max(-0.5, base - 0.45 * p.fallsThisRun));
   if (p.party) {              // coming down together is the point of the holiday
     const near = p.party.members.filter(q => q !== p && (q.home ? world.steps - q.home < 900 : q.party === p.party && q.y > L - 900));
     p.joy += near.length / (p.party.members.length - 1) * (1 + 2 * p.taste.social) * (1 - 0.6 * p.stale[GATHER]);
@@ -943,6 +1092,7 @@ function maybeLesson(p, world) {
 }
 
 function fallOver(p, thing) {
+  p.shake = 0;
   p.falls++;
   p.fallsThisRun++;
   if (thing) p.crashes++;
@@ -973,21 +1123,25 @@ function getUp(p) {
 }
 
 function skiStep(p, m) {
+  const { pull } = GRADES[RUNS[p.run].grade], run = RUNS[p.run];
   if (p.grace > 0) p.grace -= DT;
+  // Off the groomed snow it is deep: slower, and heavy to turn in.
+  p.deep = run.kind === 0 || Math.abs(p.x - laneX(p.run, p.y)) > run.half * 1.3;
+  p.shake = Math.max(0, p.shake - 0.5 * DT);
   if (p.air > 0) {
     p.air -= DT;
     if (p.air <= 0) p.rest = CONFIG.jumpRest;
   } else {
     p.rest -= DT;
     // Turns have weight: they build up and die away, never snap.
-    p.turn += (p.steer * CONFIG.turnRate - p.turn) * CONFIG.turnEase * DT;
+    p.turn += (p.steer * CONFIG.turnRate * (p.deep ? 0.85 : 1) - p.turn) * CONFIG.turnEase * DT;
     p.brake += ((p.move === BRAKE ? 1 : 0) - p.brake) * 6 * DT;
     p.angle += p.turn * DT;
     if (Math.abs(p.angle) > CONFIG.maxAngle) p.turn = 0;
     if (p.move === JUMP && p.rest <= 0) p.air = CONFIG.airTime;
     p.angle = Math.max(-CONFIG.maxAngle, Math.min(CONFIG.maxAngle, p.angle));
-    const scrub = CONFIG.plough.drag * (1 - p.style) + 1.6 * p.brake + 0.2 * Math.abs(p.turn) / CONFIG.turnRate;
-    p.speed += (CONFIG.gravity * Math.cos(p.angle) - (CONFIG.drag + scrub) * p.speed) * DT;
+    const scrub = CONFIG.plough.drag * (1 - p.style) + 1.6 * p.brake + 0.2 * Math.abs(p.turn) / CONFIG.turnRate + (p.deep ? 0.22 : 0);
+    p.speed += (CONFIG.gravity * pull * Math.cos(p.angle) - (CONFIG.drag + scrub) * p.speed) * DT;
   }
   const before = p.y;
   p.x += Math.sin(p.angle) * p.speed * DT;
@@ -1007,6 +1161,14 @@ function skiStep(p, m) {
       if (dx * dx + dy * dy < r * r) return fallOver(p, t);
     }
     if (p.air <= 0) {
+      // Over the top of a mogul is a jolt, and worse the faster you take it.
+      for (const q of m.moguls[i] || []) {
+        const dx = q.x - p.x, dy = q.y - p.y, h = 1 - (dx * dx + dy * dy) / (q.r * q.r);
+        if (h <= 0) continue;
+        p.shake += 2.2 * h * (p.speed / 100) ** 2 * DT;
+        p.speed -= p.speed * 0.4 * h * DT;
+        if (p.shake > 1) return fallOver(p);
+      }
       for (const l of m.logs[i] || []) {
         if (before <= l.y && p.y > l.y && p.x > l.x1 && p.x < l.x2) return fallOver(p);
       }
@@ -1014,35 +1176,55 @@ function skiStep(p, m) {
   }
 }
 
+// Two people in the same place. Whoever came from above should have looked where
+// they were going, so the fall counts against them and not the other.
+function stepBumps(world, others) {
+  for (const p of others) {
+    if (p.state !== 'ski' || p.grace > 0) continue;
+    for (const q of others) {
+      const dx = q.x - p.x, dy = q.y - p.y;
+      if (q === p || q.face !== p.face || dx * dx + dy * dy > CONFIG.bump * CONFIG.bump || q.state === 'ski' && (q.grace > 0 || q.y < p.y)) continue;
+      p.bumps++;
+      world.bumps++;
+      if (q.state === 'ski') { fallOver(q); q.fallsThisRun--; q.vx += 12 * Math.sign(dx || 1); }
+      fallOver(p);
+      p.vx -= 12 * Math.sign(dx || 1);
+      p.wait += 1.3;       // and lets the other get going first
+      break;
+    }
+  }
+}
+
 // --- wildlife ---------------------------------------------------------------
 
 // Animals run on a few plain rules, not nets, and keep their own dice.
-function makeWildlife(m) {
+function makeWildlife(mountain) {
   const rng = makeRng(77), marmots = [], deer = [];
-  for (let tries = 0; marmots.length < 24 && tries < 400; tries++) {
-    const run = Math.floor(rng() * 3), y = 420 + rng() * 2500, side = rng() < 0.5 ? -1 : 1;
+  for (let tries = 0; marmots.length < 45 && tries < 900; tries++) {
+    const run = Math.floor(rng() * RUNS.length), face = RUNS[run].face, y = 420 + rng() * 2500, side = rng() < 0.5 ? -1 : 1;
     const x = laneX(run, y) + side * (RUNS[run].half + 14);
-    if (!wild(x, y, 8) || marmots.some(q => Math.hypot(q.x - x, q.y - y) < 300)) continue;
+    if (!wild(face, x, y, 8) || marmots.some(q => q.face === face && Math.hypot(q.x - x, q.y - y) < 300)) continue;
     for (let k = 0; k < 3; k++) {
-      const q = { marmot: true, x: x + (k - 1) * 17 + rng() * 6, y: y + (k % 2) * 13 + rng() * 5, up: 0, out: false, wait: rng() * 9, face: rng() < 0.5 ? -1 : 1 };
-      if (!nearTree(m, q.x, q.y, 9)) marmots.push(q);
+      const q = { marmot: true, face, x: x + (k - 1) * 17 + rng() * 6, y: y + (k % 2) * 13 + rng() * 5, up: 0, out: false, wait: rng() * 9, flip: rng() < 0.5 ? -1 : 1 };
+      if (!nearTree(mountain[face], q.x, q.y, 9)) marmots.push(q);
     }
   }
-  for (let h = 0; h < 4; h++) {
+  for (let h = 0; h < 6; h++) {
+    const face = h % 3;
     let x, y;
-    do { y = 700 + h * 600 + rng() * 300; x = (rng() * 2 - 1) * halfWidth(y); } while (!wild(x, y, 45));
-    const herd = { x, y, wait: 5 + rng() * 15, flee: 0 };
+    do { y = 700 + h * 380 + rng() * 300; x = (rng() * 2 - 1) * halfWidth(y); } while (!wild(face, x, y, 45));
+    const herd = { face, x, y, wait: 5 + rng() * 15, flee: 0 };
     for (let k = 0; k < 4; k++) {
-      deer.push({ deer: true, herd, x: x + rng() * 70 - 35, y: y + rng() * 50 - 25, ox: (k - 1.5) * 34 + rng() * 14 - 7, oy: (k % 2 ? 20 : -20) + rng() * 16 - 8, vx: 0, vy: 0, drift: 0, speed: 0, face: 1, graze: rng(), stag: k === 0, gait: rng() * 6, small: k === 3 });
+      deer.push({ deer: true, herd, face, x: x + rng() * 70 - 35, y: y + rng() * 50 - 25, ox: (k - 1.5) * 34 + rng() * 14 - 7, oy: (k % 2 ? 20 : -20) + rng() * 16 - 8, vx: 0, vy: 0, drift: 0, speed: 0, flip: 1, graze: rng(), stag: k === 0, gait: rng() * 6, small: k === 3 });
     }
   }
   return { marmots, deer, wildRng: rng };
 }
 
 // Off the runs, clear of the lift and the restaurants, and on the mountain.
-function wild(x, y, room) {
+function wild(face, x, y, room) {
   return y > 350 && y < L - 350 && Math.abs(x) < halfWidth(y) - 60 && Math.abs(x - liftX(y)) > 40 + room &&
-    RUNS.every((r, k) => Math.abs(x - laneX(k, y)) > r.half + room) && HUTS.every(h => Math.hypot(h.x - x, h.y - y) > 110);
+    onFace[face].every(k => Math.abs(x - laneX(k, y)) > RUNS[k].half + room) && hutsOn(face).every(h => Math.hypot(h.x - x, h.y - y) > 110);
 }
 
 function nearTree(m, x, y, room) {
@@ -1055,14 +1237,14 @@ function stepWildlife(world) {
   const { marmots, deer, wildRng: rng } = world;
   if (world.steps % 6 === 0) {
     const loud = world.people.filter(p => p.y > 300 && p.y < L - 200 && p.state !== 'lift' && p.state !== 'lunch').concat(world.sleds.filter(s => s.patient));
-    const scare = (q, reach) => loud.find(p => Math.abs(p.y - q.y) < reach && Math.abs(p.x - q.x) < reach);
+    const scare = (q, reach) => loud.find(p => p.face === q.face && Math.abs(p.y - q.y) < reach && Math.abs(p.x - q.x) < reach);
     for (const q of marmots) {
       q.wait -= 0.1;
       if (scare(q, 62)) { q.out = false; q.wait = 3 + rng() * 5; }        // down the burrow
       else if (q.wait <= 0) {
         q.out = !q.out;
         q.wait = q.out ? 6 + rng() * 12 : 2 + rng() * 5;
-        q.face = rng() < 0.5 ? -1 : 1;
+        q.flip = rng() < 0.5 ? -1 : 1;
       }
     }
     for (const d of deer) {
@@ -1081,7 +1263,7 @@ function stepWildlife(world) {
     const h = d.herd, dx = h.x + d.ox - d.x, dy = h.y + d.oy - d.y, far = Math.hypot(dx, dy);
     const pace = Math.min(h.flee > 0 ? 125 : 26, far > 6 ? far * 1.5 : 0);
     let tx = far ? dx / far * pace : 0, ty = far ? dy / far * pace : 0;
-    const t = pace > 4 && nearTree(world.mountain, d.x, d.y, 24);
+    const t = pace > 4 && nearTree(world.mountain[d.face], d.x, d.y, 24);
     if (t) {                // lean round a tree, more the closer it is, without speeding up
       const ax = d.x - t.x, ay = d.y - t.y, gap = Math.hypot(ax, ay) || 1;
       const push = 1.5 * pace * Math.max(0, 1 - (gap - t.r) / 24);
@@ -1098,7 +1280,7 @@ function stepWildlife(world) {
     d.speed = Math.hypot(d.vx, d.vy);
     d.gait += d.speed * 0.11 * DT;
     d.drift += (d.vx - d.drift) * 2 * DT;      // turn round only once they mean it
-    if (Math.abs(d.drift) > 6) d.face = Math.sign(d.drift);
+    if (Math.abs(d.drift) > 6) d.flip = Math.sign(d.drift);
     d.graze += DT;
   }
 }
@@ -1108,7 +1290,7 @@ function wander(herd, rng, a, reach) {
   herd.wait = 12 + rng() * 22;
   for (let i = 0; i < 24; i++) {
     const b = a + (rng() - 0.5) * i * 0.3, x = herd.x + Math.sin(b) * reach, y = herd.y + Math.cos(b) * reach;
-    if (wild(x, y, 45)) { herd.x = x; herd.y = y; return; }
+    if (wild(herd.face, x, y, 45)) { herd.x = x; herd.y = y; return; }
   }
 }
 
@@ -1142,8 +1324,9 @@ function stepRescue(world) {
   for (const s of world.sleds) {
     const p = s.patient;
     if (s.state === 'park') {
-      if (!world.calls.length) continue;
-      s.patient = world.calls.shift();
+      const call = world.calls.findIndex(q => q.face === s.face);
+      if (call < 0) continue;
+      s.patient = world.calls.splice(call, 1)[0];
       s.side = s.patient.x > laneX(s.patient.run, s.patient.y) ? -1 : 1;
       s.state = 'out';
       s.at = L + 26;
@@ -1161,7 +1344,7 @@ function stepRescue(world) {
       // Pull away gently and brake in good time.
       s.speed += (Math.min(up ? 175 : 135, 10 + left * 1.1) - s.speed) * 2 * DT;
       s.at += (up ? -1 : 1) * Math.min(left, s.speed * DT);
-      const aim = dodge(world.mountain, rescueX({ run: p.run, x: s.px === undefined ? p.x : s.px, y: s.goal }, s.at, s.side), s.at);
+      const aim = dodge(world.mountain[s.face], rescueX({ run: p.run, x: s.px === undefined ? p.x : s.px, y: s.goal }, s.at, s.side), s.at);
       const sway = (s.speed * 0.8 + 8) * DT;       // it can only turn so sharply
       const x = s.x + Math.max(-sway, Math.min(sway, aim - s.x));
       const turn = Math.atan2(x - s.x, s.at - s.y) - s.angle;
@@ -1183,7 +1366,7 @@ function stepRescue(world) {
         s.state = 'park';
         s.patient = null;
         s.px = undefined;
-        s.x = SHED.x - s.id * 26;
+        s.x = SHED.x;
         world.rescues++;
       }
     }
@@ -1198,18 +1381,19 @@ const CHAIR_GAP = LIFT_LENGTH * 2 / CHAIRS;   // evened out round the loop
 
 function makeWorld(people, rng, mountain) {
   const world = {
-    people, rng, mountain, steps: 0, liftAt: 0, inCafe: 0, queue: [],
-    chairs: Array.from({ length: CHAIRS }, () => []),
-    sleds: Array.from({ length: CONFIG.snowmobiles }, (_, i) => ({
-      sled: true, id: i, state: 'park', x: SHED.x - i * 26, y: SHED.y, angle: 2.2, speed: 0, patient: null,
+    people, rng, mountain, steps: 0, inCafe: FACES.map(() => 0),
+    lifts: FACES.map((_, face) => ({ face, at: face * 40, queue: [], chairs: Array.from({ length: CHAIRS }, () => []) })),
+    sleds: FACES.map((_, i) => ({
+      sled: true, id: i, face: i, state: 'park', x: SHED.x, y: SHED.y, angle: 2.2, speed: 0, patient: null,
     })),
-    calls: [], rescues: 0, groups: makeGroups(people, rng), together: 0, apart: 0, ...makeWildlife(mountain),
+    calls: [], rescues: 0, bumps: 0, groups: makeGroups(people, rng), together: 0, apart: 0, ...makeWildlife(mountain),
     snowmen: [], balls: [], lesson: '', lessons: 0, changed: true, learning: true, lunches: 0,
   };
   for (const h of HUTS) h.inside = 0;
   // Scatter everyone about, so the day is already under way.
   for (const p of people) {
     const top = rng() < 0.4;
+    p.face = Math.floor(rng() * 3);
     p.x = top ? (rng() - 0.5) * 110 : (rng() - 0.5) * 700;
     p.y = top ? 36 + rng() * 40 : L + 30 + rng() * 60;
     p.state = 'idle';
@@ -1219,8 +1403,8 @@ function makeWorld(people, rng, mountain) {
 }
 
 // Where a chair is: up the right-hand cable, back down the left.
-function chairPlace(world, i) {
-  const s = (world.liftAt + i * CHAIR_GAP) % (LIFT_LENGTH * 2);
+function chairPlace(lift, i) {
+  const s = (lift.at + i * CHAIR_GAP) % (LIFT_LENGTH * 2);
   const up = s < LIFT_LENGTH;
   const f = up ? s / LIFT_LENGTH : 2 - s / LIFT_LENGTH;
   return {
@@ -1230,16 +1414,16 @@ function chairPlace(world, i) {
   };
 }
 
-function stepLift(world) {
-  const was = world.liftAt, loop = LIFT_LENGTH * 2;
-  world.liftAt = (was + CONFIG.liftSpeed * DT) % loop;
+function stepLift(world, lift) {
+  const was = lift.at, loop = LIFT_LENGTH * 2;
+  lift.at = (was + CONFIG.liftSpeed * DT) % loop;
   for (let i = 0; i < CHAIRS; i++) {
-    const riders = world.chairs[i];
+    const riders = lift.chairs[i];
     const before = (was + i * CHAIR_GAP) % loop;
-    const c = chairPlace(world, i);
+    const c = chairPlace(lift, i);
     if (c.s < before) {            // round the bottom wheel: all aboard
-      while (riders.length < 2 && world.queue.length && world.queue[0].settled) {
-        const p = world.queue.shift();
+      while (riders.length < 2 && lift.queue.length && lift.queue[0].settled) {
+        const p = lift.queue.shift();
         p.state = 'lift';
         riders.push(p);
       }
@@ -1263,17 +1447,18 @@ function stepLift(world) {
 function stepWorld(world, infer) {
   world.steps++;
   const { people, rng } = world;
-  stepLift(world);
+  for (const lift of world.lifts) stepLift(world, lift);
   stepRescue(world);
   stepWildlife(world);
   if (world.steps % 30 === 0) stepGroups(world);
 
-  const deciding = [];
+  const deciding = [], others = people.filter(onPiste);
   if (world.steps % CONFIG.decideEvery === 0) {
     const skiing = [];
     for (const p of people) {
       if (p.state === 'ski') {
-        senseSlope(p, world.mountain);
+        senseSlope(p, world.mountain[p.face]);
+        sensePeople(p, others);
         skiing.push(p);
         // Passing a restaurant or a regrouping spot: worth a thought?
         const stop = STOPS[p.run][p.stopAt];
@@ -1304,7 +1489,7 @@ function stepWorld(world, infer) {
 
     switch (p.state) {
       case 'ski':
-        skiStep(p, world.mountain);
+        skiStep(p, world.mountain[p.face]);
         if (p.state === 'ski' && p.y > BASE.top) finishRun(p, world);
         break;
       case 'stop':              // coasting out into the village
@@ -1326,7 +1511,7 @@ function stepWorld(world, infer) {
         p.y += Math.cos(p.angle) * p.speed * DT;
         if (p.speed > 7) break;
         p.turn = 0;
-        if (p.plan === LUNCH) { const h = HUTS[p.run]; walkTo(p, h.x + 4, h.y + 5, 'lunch'); }
+        if (p.plan === LUNCH) { const { hut: h } = RUNS[p.run]; walkTo(p, h.x + 4, h.y + 5, 'lunch'); }
         else { p.state = 'wait'; p.wait = CONFIG.patience; }
         break;
       case 'wait':              // for slower friends
@@ -1340,7 +1525,7 @@ function stepWorld(world, infer) {
       case 'lunch': {
         p.wait -= DT;
         if (p.wait > 0) break;
-        const h = HUTS[p.run], mates = p.friends.filter(q => q.state === 'lunch' && q.run === p.run).length;
+        const h = RUNS[p.run].hut, mates = p.friends.filter(q => q.state === 'lunch' && q.run === p.run).length;
         h.inside--;
         world.lunches++;
         enjoy(p, LUNCH, (0.3 + p.taste.cosy + (mates ? p.taste.social : 0)) * hungry(p.hunger));
@@ -1364,7 +1549,7 @@ function stepWorld(world, infer) {
       }
       case 'queue': {
         // A line that snakes back from the lift.
-        const i = world.queue.indexOf(p), row = Math.floor(i / 14), k = i % 14;
+        const i = world.lifts[p.face].queue.indexOf(p), row = Math.floor(i / 14), k = i % 14;
         const tx = LIFT.x0 - 14 - (row % 2 ? 13 - k : k) * 11, ty = LIFT.y0 + 12 + row * 15;
         const dx = tx - p.x, dy = ty - p.y, d = Math.hypot(dx, dy), step = 40 * DT;
         p.settled = d < 14;
@@ -1379,11 +1564,11 @@ function stepWorld(world, infer) {
           p.throwIn = 1.4 + rng() * 1.2;
           let mark = null, near = 170;
           for (const q of people) {
-            if (q === p || q.y < BASE.top || q.state === 'cafe' || q.state === 'lift' || q.state === 'rescued') continue;
+            if (q === p || q.face !== p.face || q.y < BASE.top || q.state === 'cafe' || q.state === 'lift' || q.state === 'rescued') continue;
             const d = Math.hypot(q.x - p.x, q.y - p.y);
             if (d < near && rng() < 0.6) { near = d; mark = q; }
           }
-          if (mark) world.balls.push({ x: p.x, y: p.y, x0: p.x, y0: p.y, x1: mark.x, y1: mark.y, t: 0, mark });
+          if (mark) world.balls.push({ face: p.face, x: p.x, y: p.y, x0: p.x, y0: p.y, x1: mark.x, y1: mark.y, t: 0, mark });
         }
         if (p.wait <= 0) { enjoy(p, SNOWBALL, 0.1 + 0.8 * p.taste.play); idle(p, rng); }
         break;
@@ -1399,7 +1584,7 @@ function stepWorld(world, infer) {
       case 'cafe':
         p.wait -= DT;
         if (p.wait <= 0) {
-          world.inCafe--;
+          world.inCafe[p.face]--;
           enjoy(p, CAFE, (0.3 + p.taste.cosy) * hungry(p.hunger));
           if (world.learning) maybeLesson(p, world);
           walkTo(p, CAFE_AT.x + 60 + rng() * 180, L + 40 + rng() * 50, 'idle');
@@ -1410,6 +1595,7 @@ function stepWorld(world, infer) {
     }
   }
 
+  stepBumps(world, others);
   for (const b of world.balls) {
     b.t += DT * 2.2;
     b.x = b.x0 + (b.x1 - b.x0) * b.t;
@@ -1475,9 +1661,9 @@ function unpack(text, genes) {
   return Array.from({ length: all.length / genes }, (_, i) => all.slice(i * genes, (i + 1) * genes));
 }
 const BRAINS = {
-  veterans: unpack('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', LEGS.genes),
-  improvers: unpack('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', LEGS.genes),
-  novices: unpack('8//v/7ICbwOc/wn/8AFE+Z73Nvi8CK0FHv1WCAX2F/s7ARH9mwnUAon+xf+NBD8AuAHg+Pz1ewQmAzcFfvvZA5YF/fwx/4//Jf38Asv2jPzV/ZH/UAPV/EUIfAvk+pD+RwT0BGUIT/z6BVADkv/9ANb75wBJ80/8bgIA93YDdPQ5CZP6Nv/D/ZkCuf9R/DwAzvrnAXb7IgEm/yoE9/cq/pYFBQXU+64G5wHpDID/lfr6Cm0Alv+395ULCQMDA60A0ggAB4D41fpE/zwAfgMe/7EC7fna/ir3oQhq+pQBFQW9/mn/IAitB8EAXwNc/iP28P819BoH1/6gBjQAB/9V+y8AFv3c/lcAGv6I9xICIviC9kv5VwDg/PMIwf/9+XQA9QGW91/1IAFM/3b3lfs8/sYBQPz7AR4I3vxOA3L+w/ot/0X70fc2/DcCi/1lCLb1pvzW+zr9rwI0ALT1B/9vBWv4xwBmANTvOAR1/4YBS/sJ+vP/ugC8Am8DnP+z/vABRPme9zb4vAglBh792QgF9hP7OwER/ZsJeAGJ/qv/nwM/ALgB4PiT9AcFJgMBBWj7LQSWBf38lQDH/yX9/ALL9oz81f1W/5wCWP5FCGELM/uQ/kcE9ARHCE/8IgbBApL//QDW++cASfNB/PUBAPd2A3T0OQnJ+zb/Tv2JA5z/wfxOA1f7wgL3+yIBNv6fA/f3Kv6EBgUFnvqlBqwA6Qy2/5X6KQttACz+t/e+DEkCCQOtAOMH8gXI99X6RP9KACADHv8GAu352v4696EI7vypARUFvf5p/yAIrQfBAOMG8P2d9/D/NfQaB9f+oAY0AAf/Vfv8/hb9jf9XAOb8iPcSArH5xfdM+dwA4PxmCDUAmPmd/XUBO/hW9fgAXv+E+Nn75/1pAVP7+wEeCN78IASx/bT7uv1F+4739vwJA9b9ZQi29V791vux/a8CIQC09Qf/QwbL+SICjf9n7zgEdf8YAfL5BPnz/+//sgJvA5z/s/7wAUT5nvc2+LwIJQYe/dkIBfYT+zsBEf2bCXgBif7F/58DPwC4AeD4k/QgBSYDNwVP+tkDlgX9/JUAx/8l/fwCy/aM/NX9Vv+cAtX8RQhhCzP7kP5HBPQEZQhP/CIGwQKS//0A1vvnAEnzT/wvAgD3dgN09DkJyfs2/079LgMr/8H8TgPO+sICdvsiASb/BAT39yr+lgUFBdT7rgasAOkMtv+V+ikLbQCW/7f3vgxJAgkDrQDjB/IFgPjV+kT/SgB+Ax7/sQLt+dr+OvehCAv74QEVBb3+af8gCK0HwQCpBPD9nffw/zX0GgfX/qAGNAAH/1X7LwAW/dz+VwDm/Ij3EgKx+cX3TPncAOD88wg1AP35nf11AZP4M/UgAUz/dvfZ++f9aQFA/PsBHgje/CAEcv7D+rr9RfuO9/b8CQOL/WUItvWm/Nb7yf2vAiEAtPUH/28Fa/giAo3/1O84BHX/hgFL+0T5AQbY//YLAv+F/noDNv1cAjT9mQUiA1AHWv2XAJv0D/vl+0UD6v9kBZkAQfro/4YF2AcgAET+IgFh+icCBAiG98AGrvzwAVT8JQbFBQIFYPlBCnwEIAMj/GIHSAZsAeQETwp39Jr8y/1hAG4FZPk3AJADoQe385gFy/98ANn8rgnRCcfw1AGf9OP5hvfz/h74KQEo/In7vfEe/xr7nwqF/NoJDATs/XH9+vvS/rv3vwTw+r4DlPu+Bzv++fTl/MP+xfzu+hAHu/MLADz9NvYvANn2jvsp/2gAu/ly/pkDKAAS/mL/Vv8KBp8HqwNM+q78I/+bAdD46gDf/yYI9v6bAEsG6fC/Adn/rAma+nP91/5RAHH6TgS0AR31CQOj9zEBTAguBBwEk/1RAeoHOvGWAKr1P/nwAKMBpwZbAFIB0fkH+wn/r+7Q+5b8IAmCBh8IzQBKArD87QNo6gz9TQPR/ZcH7gGt/z3/mP5CBOH/tvpf/kUDf/OyAoICePxNA/ABqAGf8Tb4gQWw9P0DVghQAhP7EgRc/Mj3+wBR+dgCyAS/BrgBYPmT9HoELPkfAfz7kvLEAv38lQDH/+kEF/3L9k8DwP3iAAj8sAINBNwEuvqQ/rwBmwm6Bh78Xgab/aj65ADW+wD+3viN9IQASvvuDI8Apf1KBOX7w/3197n/8fx8AOf9U/vs/3oGDAEqBMsF/wAmBQUFqPfhA6wAhQIm+aYK+gptAHn97v3J+ZYCkfptAOMH6gRa95QD0/5n+34DpPmSBx0E2v7UDN/1avrPBBUFuwTbACAIrQdk918DaAGd9w/7NfR7AvD3twdYBcsDVfuz/WoF6P9XAAICKQDa/yL4W/91+VQF4PzzCAYGU/yA+/UBSQkKC3EBjP8vA079uvrGAScA+wFs/d77uvwr/zX7Jv54BHz3Z/s3Ag4Bmv0tBvz++/8pAqAGYQS09Qf/bwXw/gz6MQvU7/P79/vkAToNCfpvBdj/Xgsq/4X+egNl/lwCdP2ZBUsBUAda/WP6bfkP++X7RQPz/64GTPZB+q4E5wPYByAARP5vAWH6mwEECIb3kQuI/fABVPwlBsUF6QS5+oAIfAQgAyP8tABIBmwBaQXOBXf0Iv7L/WEAbgVk+YYAkAOhB+Tz/wWt/Z0A2fw0CtEJx/DUAZ/04/l0+PP+SfYpAY8AD/y98XD+f/v8CoX8pwjZBcr+cf36+9L+W/ceA/D6EQOU+/YGCP6q9XD+qP3F/Hr6EAew9AsA+/3H9i8AkPTL+yn/aACX+ST+mQMoAPn+Yv9W/8kBnwerA0z6c/wj/5sB0PjqACwBJgji/r7/ewUV8TcF0v+sCfX5c/3X/lEAcfpOBI8BHfUJA6P3MQHqBy4E+vyT/ZAA9AU68U4BO/Q/+fAAQgmnBlsA/AMd+gf7Cf9o7+T7lvwhCIoGrQYdAnQCsPz0AmjqDP0DAtH9KwDuAQ4CPf8i/kIE4f9r+1/+bwXY//YLTf+F/noDZf5cAjT9mQVLAVAHWv2T+W35D/vl+0UD8/+uBkz2Qfr6BOcD2AcgAET+IgFh+psBBAiG9+gKiP3wAVT8JQbFBekEufqACHwEIAMj/LQASAZsAWkFfQV39Jr8y/1hAG4FZPmGAJADoQfk85gFrf18ANn8NArRCcfw1AGf9OP5fPfz/sr2KQGPAA/8vfFw/n/7/AqF/KcI2QXK/nH9+vvS/lv3HgPw+hEDlPu+B3f+qvVw/qj9xfx6+hAHsPQLAPv9x/YvANn2y/sp/2gAl/kk/pkDKAD5/mL/Vv/JAZ8HqwNM+q78I/+bAdD46gAsASYI4v6+/3sFFfE3BdL/rAn1+XP91/5RAHH6TgS0AR31CQOj9zEB6gcuBPr8k/2QAPQFOvFOATT1P/nwAEIJpwZbAPwDHfoH+wn/aO8F/Zb8IAmCBq0GHQJ0ArD89AJo6gz9TQPR/SsA7gEOAj3/JwBCBOH/a/tf/m8F2P/2C3n/hf56A2X+BAI0/ZkFSwFQB1r9k/mb9A/75ftFA/P/rgZM9kH6+gTnA9gHIABE/iIBYfonAgQIhvfoCoj98AFU/CUGxQXpBGD5gAh8BCADI/y0AEgGbAFpBU8Kd/Sa/Mv9YQBuBWT5NwCQA6EH5POYBa39fADZ/DQK0QnH8NQBn/Tj+Yb38/7K9ikBjwAP/L3xCv1/+/wKhfynCNkF7P1x/fr70v5b9x4D8Pq+A5T7vgd3/sT2gfvD/sf97voQB7D0CwD7/cf2LwDZ9o77Kf9oALv5JP6ZAygA+f5i/1b/yQGfB6sDTPqu/CP/mwHQ+OoALAEmCOL+zAB7BRXxNwXZ/6wJ9flz/df+UQBx+k4EtAEd9QkDo/cxAWcILgT6/JP9kAD0BTrxTgE09T/58ABCCacGWwD8Ax36B/sJ/2jvBf2W/CAJggYjBx0CdAKw/PQCaOoM/U0D0f0rAO4BDgI9/ycAQgTh/7b6X/4=', LEGS.genes),
+  veterans: unpack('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', LEGS.genes),
+  improvers: unpack('bwccDN760QVyAEz8Qv2qCUwB9wAwA5AHvvsCA5j67wNoArT6Af6AAnj6MQOC+qUCqAErAVz40Acq9/8KIwNNC/H/j/8GBaYBtgsDCSL8pAbJ90j/Xg0T/xgBbAa4BkcGvghv91UKgAf8A7L+c/R1BvP6rwh6+74J4/seBJgDCvzK+CL+eQxW/zT//gbEC6sAhv4B60b/EgVKDIT+ew8h71764wTi/avwE/rUE5IKOwhe8rr5RwVE+nb8kvsE/iUIY/zgAx4GMAkICV0G+QnVAIT/T/pECm/05gVoBvAF9/s7AZv7CQBIAVf/w/yGA8gMgwm979j6Z/n5BvD5vQ0AJAH2uubPAnzyHfAs4vIJMgjrAb384AIU1OT5HhdQDOH8Agd0A9YJCACX9Z4KQeTU+zoE5u76+FnfGABXD2bmdAjO/z3hoQIB6a4TqAxfE/n8WhcWCXMFsf4bGSMIBAjs8jgBX8RcFWQkQe9nBnr+MhjbByLciAAnKm8Uui5E+SwK/+sA998T5/nuA+MSQAUa7jIGXfUdBgP48/ez+xjxvP9D+WIMtQG02zftExF9+MzdrOJmB875sg0Q7sYDb/ix+L7rkPnnAPjtYBf/CgDu6Ayq5J78PBAG/+L2kPjDEXcMwfhPCUEAbAIH/q4IJP8lBW37Qv1bBKwDwPpyD/j+0gSxAAoL9QJhBv4IqQWB8i38RvsRBKAGnwI5+bYCzQC89h4CZ/ufA4j+bwEbACP9xQPW95bzy/6mAlj4LgFpBDEIbQNEBn4SrgNU98n70v1zD+ECVQTmASb6YfoXCEX+9fde+W8HHAze+tEFcgBM/EL9qglMAfcAMAOQB777AgOY+u8DaAK0+gH+gAJ4+jEDgvqlAqgBKwFc+NAHKvf/CiMDTQvx/4//BgWmAbYLAwki/KQGyfdI/14NE/8YAWwGuAZHBr4Ib/dVCoAH/AOy/nP0dQbz+q8Ievu+CeP7HgSYAwr8yvgi/nkMVv80//4GxAsMAMX7uun1/xIFSgzrAHsPp+Ze+uME4v2r8BP61BOSCjsIXvK6+UcFRPp2/JL7BP4lCGP84AMeBjAJCAldBvkJ1QCE/0/6RApv9OYFaAbwBff7OwGb+wkASAFX/8P8hgPIDL8H0PPY+mf53waq+iEVmCEB9pHozwJ98brvPeSACYQN8AND/QEDytTk+R4XUAy/+AIHdAP3CggAquueCuXhVvs6BIvw+vjp3BgAwQgU7XQI4wWO36ECAekeE8oLXxMv/fsSdwkfBiEBNBv2CQQI1vfV/l/EXBXLI1fwqAd6/gYS2wfl1IgACyrdElIugfneB77qDPfbC8X82QJAE0AFGu7fBCb0HQZ1+RP6bPoY8a7/Q/liDEsCtNud7hMRffgA2qziNRF5+g8OEO7GA2/4o/SY7Af5Uv/z7mAXOgxf7hsOWeP8/UsMBv859z37YxHICcH4TwlBAGwCB/6uCCT/JQVt+0L9WwSsA8D6jBD4/tIEsQAKC/UCYQb+CKkFgfIt/Eb7EQSgBp8COfm2As0AvPYeAlf6nwOI/m8BGwCM+sUD1veW88v+Uv5Y+C4BaQQxCIEFRAZ+Eq4DVPd9ANL9cw/hAlUE2AAm+mH6FwhF/vX3XvlWCFoCcf/PB9H3GAjxAeYCBvyE/YgCnAOA/FwAJ/5O9REGiQLG+aj+BQJO8+n/vAir+SoCagFoAY/3Ivc8CvP9//ou/gMGPf0/AGcGtwEY+ssJwQQSANv7SQRKB+z9SQNeCdL1Sf2S/IYCQwD99Wz/QgESAUwCaAP4AUwD0QALCIzyS/TiAWEIivgy9xwLW/h/Fsn8Mfu58xX81/3lDy76tf9BAIQBZgyc9LT6+/bB/Mb2eQIE+p8DOfxg9kP+XfXC/MX5OP2ZA2r/Zf2J9gX+hvi1+An2nwZzA7gEsgSkEf0GBQLI/xn2N/qk+uD8ygHOEwfjUAmCCnfyTgUd9isgYuzr+lwH1AbOAz0LMtNqATHc8gb38jkaaP1X3uUJpvuW+fn9dgla/yPovANwGd0ltg229VT2ov8CDMUHuvNY+Rr+OfAYCW8RvvMMBxogPRN+DprtlPwhCF75bv/O//jnLg5dI/35AhRgA0UWa/4RBl0FNQVQDJ3obO9l+pEErQd8/z/xJgwR4lz50vUNB4rybe4kEeH6oBQLB87l0/msFCUICRBr+QgBAerc7pgDwvNN7lgG6f/MDAL8JfRY/WXvkQIDAmoK3fCYAA4APPft99fpofJf8Jj+GQF3CPYIQQHMCtsAy/4yAlP20wsdAaT/eAG276T2GgB7A7ACT/+kBGD9ovyW+rUFEvbFA2z7gQ8PCpT6GASs+r4BQPVT9df7DfRaBt3/QAA7B0wFrP5nCtX7Af3y7BP2k/nBBaADKARdAp4CpALkAt/sX/9nAwL82wiECAD9fwj0/goJ4f/OAwj+Vgi9AXH/zwfR9xgI4AFLBir+zPyIAnIDLfNV/2cDw/VdBBEDDPio/gUCoPTCAV8Iq/kqApEE9ACP9yL3PArz/cj9Av8DBj39PwBnBgkEUfqICowF1P8IAkkE/wEw/oH9XgnS9Un9HPvZAj4AePVs/0IB7ABMAmgDtwN8AdEACwgn85LzkwFhCOP4MvdC+en7Bxm+AXAD2uhQ/hfx9QN/+7X/FwGEAQAMtfO0+vv2lfyj9a8Be/1TAjn85vXE/E/znf73+Tj9zQQzA2n9TvUF/qr1pPj59pcGEAOhAyIFyQ/9Bg0CUwIZ9oP8lPoy/MoBU/p19TP0yhC45vwFoetx5NXwOPTjIkP6aed48AQCJvSFFAIM0g7EBtcAYQlI2639xf0lBz36ABuN+yrrvgoODUjxPAapFm70HPI0+U0DKwSs9orzD/ZREKLm5fnEH3kIsgrp9cQQphWhDgvr+gJb/Okxve4WGMcP5exq9m75bAfc/5vxvxVe+zMGTRfACFUTPyZjIccHYPA2+Hb1NxW86TT+ns32+bT9f/L0+0XwAhsn+cELV+2tBFMAvO4WESnyhPF685f8O/pE/fsA8eum+lIH1x9VKDn78/ld/mQHR/hdAQzqV/zVBzMNR/mzC0sNzw9nAVz+FwEq+NMLHQGk/1wBKPD/9xoA3waU/E//SwVg/Qf8xgm1Bcv2+v16+/4MUAn4+vcD7P52DYX2U/XX+w30ywTd/10ACAeYBT75xAsx/AH98uyK9JP5OwagA2IDKP2eAhYCiQUf7YYLNQPw9tsIhAjgEX8IXv42CiACRRDg/lYIWgJx/88H0fcYCPEB5gIG/IT9iAKcA4D8XAAn/k71EQaJAsb5qP4FAk7z6f+8CKv5KgJqAWgBj/ci9zwK8/3/+i7+AwY9/T8AZwa3ARj6ywnBBBIA2/tJBEoH7P1JA14J0vVJ/ZL8hgJDAP31bP9CARIBTAJoA/gBTAPRAAsIjPJL9OIBYQiK+DL35gpb+J0Wcflc/LnzMfzX/R8NLvq1/0EAhAFmDJz0tPr79sH8xvZ5AgT6nwM5/GD2Q/5d9cL8xfk4/ZkDav9l/Yn2Bf6G+LX4CfafBnMDuASyBKQR/QYFAsj/GfY3+qT64PzKAc4TB+NQCeQT+PWe/h32KyBi7Ov6mxCUB84DfAhT26//GtpJBffyeRrS+/zd5Qmm+1Tz9fy0/0H7I+h5APQa3SW2DcT1VPab/1kN+f2G8ib5H/9k9YwJKBV39QwHGiCqHRgPpOiU/CEI3/nl/c7/+OcuDmEkp/oCFG3/BhEB/1oIXQUyAlAM5Ols78T9kQQHCn8GP/EmDMXjXPlV9lcCyPJt7jQQ4foWFawF7OPL+kUalAcJEPH41gN77tb0yQPe89Py1gDp/w8OAvyZ+Vj98+6nBQMC7QuW75gAHPbe7wLxI+wc8ybvmP4IAXcIaQZBAcwK2wDL/jICU/bTCx0BpP94AbbvpPYaAHsDOQVP/6QEYP2i/Hj5tQUS9sUDbPuBDw8KlPoYBKz6vgFA9VP11/sN9FoG3f9AADsHTAWs/mcK1fsB/fLsAfuT+cEFoAMoBPT8ngKkAuQC3+xf/2cDAvzbCIQIBgB/CPT+Cgnh/7AHCP5WCL0Bcf/PB9H3GAjgAUsGKv7M/IgCcgMt81X/ZwPD9V0EEQMM+Kj+BQKg9MIBXwir+SoCkQT0AI/3Ivc8CvP9yP0C/wMGPf0/AGcGCQRR+ogKjAXU/wgCSQT/ATD+gf1eCdL1Sf0c+9kCPgB49Wz/QgHsAEwCaAO3A3wB0QALCCfzkvOTAWEI4/gy90L56fsHGb4BzwDa6Az/F/EQA/H6tf8XAYQBAAy187T6+/aV/KP1rwF7/VMCOfzm9cT8T/Od/vf5OP3NBDMDaf1O9QX+qvWk+Pn2lwYQA6EDIgXJD/0GDQJTAhn2g/yU+jL8ygFT+nX1M/TCD7jm/AWh63Hk1fDE8/0jHPrU53jwBAIm9IUU4wyGDsQG1wBACy7brf3F/SUHPfoAG437Kuu+CkQOSPE8BqkWR/Sb8jT5TQPZA6z2ivMP9lEQoubl+cQfeQiyCun1/g+mFaEOC+v6Avr66TG97skYxw937Gr2bvkEB9z/m/G/FV77MwZPFzgHVRM/JmMhxwdg8Db4qPSdFbzpNP42zCv4tP1/8tT7RfCQGkX5wQtX7a0EqgC87hYRKfLs8RL1l/wG/ET9mgBG6lT6kQXXH1UoOfvz+eL+ZAda+l0BYOtX/CgIqAxH+bMLSw3PD2cBXP4XASr40wsdAaT/XAEo8P/3GgDfBpT8T/9LBWD9B/zGCbUFy/b6/Xr7/gxQCfj69wPs/nYNhfZT9df7DfQKBt3/XQAIB5gFPvnECzH8Af3y7ED1k/k7BqADYgMR/Z4CFgKJBR/thgs1A/D22wiECOARfwhe/jYKIAJvEOD+VghaAnH/zwfR9xgI8QHmAif+iP2IApwDgPxcACf+TvURBokCxvmo/gUCTvPp/18Iq/kqAmoBaAGP9yL3PArz/f/6Lv4DBj39PwBnBrcBGPrLCfoEEgDb+0kEjQbs/UkDXgnS9Un9kvyGAj4A/fVs/0IBEgFMAmgD+AFMA9EACwiM8kv04gFhCJD4Mvdq+kHmABJ3+yH7od/6Bmr6tQiIAbX/QQCEAWYMnPS0+vv2wfys9HkCBPpTAjn8YPaZ/V31wvzD+Tj9mQOY/sb9ifYF/ob4tfj59p8GPgO4BLIEpBH9BgUCyP8Z9jf6pPrg/MoBbvSNAWkFaQAgAiHdPw/lAHbXhhJH+EwAQgtZE3EIUxDWAv7hbf49CIj1k+Ln/bvzAgb8+LIQQPWuBAj6efksCub7hRIaD9TiIvSuBUbqdfdY2WYDXfO1AX/05gTHGmcWA/18E1b+gfWYAtXavgF0AKAOG/hpHzYGrP9F58X7kQkuGAnwvvcgH7sA8fcO3e0HPhY14+r0eOO38oXbaQRXIqwQDOpGDXz7BAe29XYBlwM3FvzuGABMAub54vh3/t3nXwj1EoXxCxRyBd/uufh72ov+JfykE9YXEf/FCcgOOBh4/a35wQDJ+6T9/wa/7+/2ygrbAMv+FwFT9tMLHQGk/3gBtu+k9hoAewN09U//pARg/aL8K/q1BRL2xQNs+3cNDwqU+hgEYfoIA0D1U/XX+w30Egnd/0AAOwdMBVv2ZwrV+wH98uwp9ZP5wQWgAygEhgOeAqQC5ALf7HYAAwQC/NsIhAiwBH8I9P4KCREBrw0I/joLQgGl+mcAY/Z6A2X+8QJe/3b+IwJsBiP9hwQpALb6CwZFA+r4IgHOBUz2m//yBd39zAJz/1cAZvki96wIVfc5+Kj+0QdU/Cb/xQXpBBP5GQkgBPH++/8aBEgG0/46Ak8KyfMy/f/39gjd+87xdv/2A3oAIANDBTsDTANg+rQHBfWt8EIHUQa7+eb2I/lV98cXdwgF6D7mrvG47w0CPf0A/iMB5QEyClL2mv279xX7LPcqA9b72wGH/Kr1cf1P89P77voB/XEDDfl3/V73qQFg+KX86v5zCO39NP4qBgMQVQU0/n4AkvYY+nH4Avxs/8sB+uxF8PYIWwleCsnuqAMQ4MIfYQDbFKD0JPVMAtko9/2eDxIISvVu6UkI2BKh+FIQIvFeAiAOOgXE8HEGJv8MBbb3lQHA/2D9DQk3B0kHVRA7BPwGC/9a8V/boiMX7jj67B8o7WX/QeZ2DC76TN229NP+GSZ7+V0BXRDi5336iQQpFgME8/aj+LwUXAbu9RcP1w9F+j8GXeoSBtMU1wht8nQYiwR64t76LQAF4WAYgvQaAd33BhZIDXUHxwqn9jL9Y+z/89DyvQW2Bc38+v16+QD8PgK1DOT81gVS+HHzR9gO8gn5y/+5/PgaJPXV+TIHdACS/zYA9PiTCjwBvv94AZfxVPupAAYG/QBz/eMAgwCF+TTyhQUK943/rffZBloIXfiU/OP9OQgu+Kj0XPyG9O//gP6NAFEHswR99QcNvfs1/GjvvPUA9u4EVQOSA80BvQAWAqYER+7dBk0DSPlKBwAD1AbhB/n/qQfE/533X/4=', LEGS.genes),
+  novices: unpack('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', LEGS.genes),
   minds: unpack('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', MIND.genes),
 };
 const from = list => list[Math.floor(rng() * list.length)];
@@ -1520,12 +1706,11 @@ function tick() {
     // Snow thrown up from the edges in a proper turn.
     if (!quick && p.state === 'ski' && p.air <= 0 && p.speed > 70 && Math.abs(p.turn) > 0.75 && world.steps % 7 === p.id % 7) {
       const out = -Math.sign(p.turn);
-      const g = ground(p.x, p.y);
-      puffs.push({ x: g.x + out * 3, y: g.y + 4, vx: out * (14 + Math.random() * 16), vy: 6 - Math.random() * 14, life: 0.6 });
+      puffs.push({ w: spot(p.x, p.y, p.face), x: out * 3, y: 4, vx: out * (14 + Math.random() * 16), vy: 6 - Math.random() * 14, life: 0.6 });
     }
     if (p.thumped) {
       p.thumped = false;
-      if (!quick) { const g = ground(p.x, p.y); puff(g.x, g.y - 4); }
+      if (!quick) puff(spot(p.x, p.y, p.face));
     }
     if (world.steps % 4 === 0 && upright(p) && p.state !== 'wait') {
       layTrack(p);
@@ -1533,18 +1718,17 @@ function tick() {
   }
   for (const s of world.sleds) {            // snow off the back of the track
     if (quick || s.speed < 40 || world.steps % 5) continue;
-    const g = ground(s.x, s.y);
-    puffs.push({ x: g.x + Math.random() * 8 - 4, y: g.y + 3, vx: Math.random() * 20 - 10, vy: -Math.random() * 14, life: 0.8 });
+    puffs.push({ w: spot(s.x, s.y, s.face), x: Math.random() * 8 - 4, y: 3, vx: Math.random() * 20 - 10, vy: -Math.random() * 14, life: 0.8 });
   }
-  if (world.steps % 50 === 0) for (const s of HOUSES) smoke.push({ x: s.x + 25 * s.k, y: s.y - 62 * s.k, k: s.k, life: 1 });
+  if (world.steps % 50 === 0) for (const s of HOUSES) smoke.push({ from: s, k: s.k, life: 1 });
 }
 
 let puffs = [];
 let smoke = [];
-function puff(x, y) {
+function puff(w) {
   for (let i = 0; i < 10; i++) {
     const a = Math.random() * 6.28, v = 8 + Math.random() * 34;
-    puffs.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 1 });
+    puffs.push({ w, x: 0, y: -4, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 1 });
   }
 }
 
@@ -1556,15 +1740,22 @@ const stats = document.getElementById('stats');
 const hint = document.getElementById('hint');
 const quickButton = document.getElementById('quick');
 
-const PEAK = -210;
-const camera = { x: 0, y: L / 2, zoom: 0.2 };
+const camera = { x: 0, y: 0, zoom: 0.2, yaw: 0, pitch: 0.42 };
 let width = 0, height = 0, dpr = 1, widest = 0.2;
 let quick = false;
 let followed = null;
 let glide = null;        // a camera move in progress
+let turning = 0;         // how far is still to turn
+let admiring = true;     // revolving slowly until somebody touches something
+let aside = 0.35;        // whoever is followed is seen a little from one side
 
 // The whole mountain, with the village clear of the buttons underneath.
-const whole = () => ({ x: SUMMIT.x + (VILLAGE.x - SUMMIT.x) * (width < 900 ? 0.75 : 0.3), y: VILLAGE.y + 130 - (height / 2 - (width < 620 ? 134 : 92)) / widest, zoom: widest });
+const whole = () => ({ x: 0, y: VILLAGE.y + 130 - (height / 2 - (width < 620 ? 134 : 92)) / widest, zoom: widest });
+
+// The mountain looks taller or shorter as it is tilted, so what fits varies.
+function fit() {
+  widest = Math.min((height - (width < 620 ? 158 : 116)) / (VILLAGE.y + 170 - SUMMIT.y), Math.max(width / 5400, 0.11));
+}
 
 function resize() {
   // Soft shapes gain nothing from every last pixel, and big screens pay for it.
@@ -1576,13 +1767,13 @@ function resize() {
   canvas.style.width = width + 'px';
   canvas.style.height = height + 'px';
   const was = widest;
-  widest = Math.min((height - (width < 620 ? 158 : 116)) / (VILLAGE.y + 170 - SUMMIT.y), Math.max(width / 4600, 0.13));
+  fit();
   if (camera.zoom <= was * 1.01) Object.assign(camera, whole());
 }
 
 function keepInside() {
   camera.zoom = Math.max(widest, Math.min(7, camera.zoom));
-  camera.x = Math.max(-3000, Math.min(3000, camera.x));
+  camera.x = Math.max(-3300, Math.min(3300, camera.x));
   camera.y = Math.max(SUMMIT.y, Math.min(VILLAGE.y + 260, camera.y));
 }
 
@@ -1600,6 +1791,19 @@ function zoomAt(px, py, factor) {
 
 function glideTo(target, seconds) {
   glide = { from: { ...camera }, to: target, t: 0, seconds };
+}
+
+// Turn the camera. Whoever is being followed is kept on the near side.
+function steer(dt) {
+  let step = turning * (1 - Math.pow(0.01, dt));
+  turning -= step;
+  if (admiring && !followed) step += dt * 0.045;
+  if (followed) {
+    aside += step;
+    const off = round(followed.x, followed.y, followed.face) + aside - camera.yaw;
+    step = Math.atan2(Math.sin(off), Math.cos(off)) * (1 - Math.pow(0.12, dt));
+  }
+  if (Math.abs(step) > 1e-5) spin(step);
 }
 
 function moveCamera(dt) {
@@ -1622,6 +1826,8 @@ function moveCamera(dt) {
 function follow(p) {
   followed = p;
   if (!p) return;
+  aside = 0.35;
+  turning = 0;
   glideTo(p, 1.1);
   glide.zoom = Math.max(2.6, camera.zoom);
 }
@@ -1629,11 +1835,12 @@ function follow(p) {
 // --- looking around --------------------------------------------------------
 
 const pointers = new Map();
-let travelled = 0, pinch = 0;
+let travelled = 0, pinch = 0, twist = 0;
 
 function release() {
   hint.classList.add('gone');
   glide = null;
+  admiring = false;
 }
 
 canvas.addEventListener('wheel', e => {
@@ -1648,6 +1855,7 @@ canvas.addEventListener('pointerdown', e => {
   pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (pointers.size === 1) travelled = 0;
   pinch = 0;
+  turning = 0;
 });
 
 canvas.addEventListener('pointermove', e => {
@@ -1661,16 +1869,28 @@ canvas.addEventListener('pointermove', e => {
   travelled += Math.abs(dx) + Math.abs(dy);
   if (travelled < 5) return;
   release();
-  if (pointers.size === 1) {
+  if (e.shiftKey || e.buttons & 6) {            // look from higher, lower or further round
+    if (followed) aside -= dx * 0.006;
+    spin(followed ? 0 : -dx * 0.006, dy * 0.004);
+  } else if (pointers.size === 1) {
+    // Dragging sideways turns the mountain, as if you had hold of the snow.
     followed = null;
-    camera.x -= dx / camera.zoom;
+    const at = middle(), near = at ? at[0] * SIN_YAW + at[1] * COS_YAW : 0;
+    aim(camera.yaw - dx / camera.zoom / Math.max(700, near), camera.pitch);
     camera.y -= dy / camera.zoom;
     keepInside();
   } else if (pointers.size === 2) {
     const [a, b] = [...pointers.values()];
     const apart = Math.hypot(a.x - b.x, a.y - b.y);
-    if (pinch) zoomAt((a.x + b.x) / 2, (a.y + b.y) / 2, apart / pinch);
+    const angle = Math.atan2(b.y - a.y, b.x - a.x);
+    if (pinch) {
+      zoomAt((a.x + b.x) / 2, (a.y + b.y) / 2, apart / pinch);
+      const by = Math.atan2(Math.sin(angle - twist), Math.cos(angle - twist));
+      if (followed) aside += by;
+      spin(followed ? 0 : by, dy * 0.002);
+    }
     pinch = apart;
+    twist = angle;
   }
 });
 
@@ -1684,10 +1904,12 @@ for (const type of ['pointerup', 'pointercancel']) {
   });
 }
 
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+
 function personAt(px, py) {
   let best = null, near = Math.max(16, 11 * camera.zoom);
   for (const p of people) {
-    if (indoors(p) || !p.seen) continue;
+    if (indoors(p) || !p.seen || p.hid) continue;
     const d = Math.hypot((p.seen.x - camera.x) * camera.zoom + width / 2 - px,
       (p.seen.y - 5 - camera.y) * camera.zoom + height / 2 - py);
     if (d < near) { near = d; best = p; }
@@ -1697,14 +1919,15 @@ function personAt(px, py) {
 
 addEventListener('keydown', e => {
   const step = 60 / camera.zoom;
-  const move = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key];
+  const move = { ArrowUp: -step, ArrowDown: step }[e.key], turn = { ArrowLeft: -0.2, ArrowRight: 0.2 }[e.key], tilt = { PageUp: 0.08, PageDown: -0.08 }[e.key];
   if (move) {
     release();
     followed = null;
-    camera.x += move[0];
-    camera.y += move[1];
+    camera.y += move;
     keepInside();
-  } else if (e.key === '+' || e.key === '=') { release(); zoomAt(width / 2, height / 2, 1.25); }
+  } else if (turn) { release(); turning += turn; }
+  else if (tilt) { release(); spin(0, tilt); }
+  else if (e.key === '+' || e.key === '=') { release(); zoomAt(width / 2, height / 2, 1.25); }
   else if (e.key === '-') { release(); zoomAt(width / 2, height / 2, 0.8); }
   else if (e.key === 'Escape' || e.key === '0') showWhole();
   else return;
@@ -1718,6 +1941,8 @@ function showWhole() {
 }
 document.getElementById('in').addEventListener('click', () => { release(); zoomAt(width / 2, height / 2, 1.5); });
 document.getElementById('out').addEventListener('click', () => { release(); zoomAt(width / 2, height / 2, 1 / 1.5); });
+document.getElementById('left').addEventListener('click', () => { release(); turning -= 0.7; });
+document.getElementById('right').addEventListener('click', () => { release(); turning += 0.7; });
 document.getElementById('whole').addEventListener('click', showWhole);
 document.getElementById('someone').addEventListener('click', () => {
   const out = people.filter(p => p !== followed && !indoors(p));
@@ -1742,54 +1967,30 @@ const heightOf = y => Math.max(0, Math.min(1, y / L));
 
 // --- the shape of the mountain ----------------------------------------------
 
-// Skiing happens on a flat map: x across, y down the slope. To give it depth,
-// that map is wrapped round a cone, steep at the summit and flat at the
-// village, and looked at from above and to one side. ground() turns a place on
-// the map into a place in that view, and is the only thing that knows how.
-const YAW = 0.42, PITCH = 0.4, NECK = 260;
-const COS_YAW = Math.cos(YAW), SIN_YAW = Math.sin(YAW), COS_PITCH = Math.cos(PITCH), SIN_PITCH = Math.sin(PITCH);
-const PROFILE = { from: PEAK, step: 10, r: [], h: [] };
-{
-  const steep = y => 1.02 * Math.pow(Math.max(0, 1 - Math.max(0, y) / (L + 60)), 0.5);
-  let r = NECK, h = 0;
-  const below = [];
-  for (let y = 0; y <= L + 1500; y += PROFILE.step) {
-    below.push([r, h]);
-    r += Math.cos(steep(y)) * PROFILE.step;
-    h -= Math.sin(steep(y)) * PROFILE.step;
-  }
-  for (let y = PEAK; y < 0; y += PROFILE.step) {
-    const f = 1 - y / PEAK;               // 0 at the very tip, 1 at the shoulders
-    PROFILE.r.push(NECK * Math.pow(f, 1.25));
-    PROFILE.h.push(-h + 410 * Math.pow(1 - f, 1.06));
-  }
-  for (const [br, bh] of below) { PROFILE.r.push(br); PROFILE.h.push(bh - h); }
-}
-function profile(list, y) {
-  const i = Math.max(0, Math.min(list.length - 1.001, (y - PROFILE.from) / PROFILE.step)), k = Math.floor(i);
-  return list[k] + (list[k + 1] - list[k]) * (i - k);
-}
-// Ridges and gullies, strongest half way down and gone by the village.
-const relief = (a, y) => y <= 0 || y >= L ? 0 : 95 * Math.pow(Math.sin(Math.PI * y / L), 0.8) *
-  (0.6 * Math.sin(a * 5 + 1.3 + y / 900) + 0.4 * Math.sin(a * 11 - y / 520));
+// Skiing happens on flat maps, one for each face. They are wrapped side by side
+// round a cone, steep at the summit and flat at the villages, and seen from
+// wherever the camera has been turned to. solid() turns an angle round the cone
+// and a distance down it into a point in space; view() turns that into a place
+// on the picture; ground() does both for a place on a map.
+let COS_YAW = 1, SIN_YAW = 0, COS_PITCH = 1, SIN_PITCH = 0, turns = 0;
+const ridge = a => 0.5 - 0.5 * Math.cos(a * 3);       // between one face and the next
+const relief = (a, y) => y <= 0 || y >= L ? 0 : Math.pow(Math.sin(Math.PI * y / L), 0.8) *
+  (57 * Math.sin(a * 5 + 1.3 + y / 900) + 38 * Math.sin(a * 11 - y / 520) + 270 * ridge(a));
 
-const spot = [0, 0, 0];
-function solid(a, y) {                    // a is the angle round the cone
+function solid(a, y) {
   const r = profile(PROFILE.r, y);
-  spot[0] = r * Math.sin(a);
-  spot[1] = r * Math.cos(a);
-  spot[2] = profile(PROFILE.h, y) + relief(a, y);
-  return spot;
+  return [r * Math.sin(a), r * Math.cos(a), profile(PROFILE.h, y) + relief(a, y)];
 }
 const view = s => ({
   x: s[0] * COS_YAW - s[1] * SIN_YAW,
   y: (s[0] * SIN_YAW + s[1] * COS_YAW) * SIN_PITCH - s[2] * COS_PITCH,
 });
-const round = (x, y) => x / profile(PROFILE.r, Math.max(0, y));
-const ground = (x, y) => view(solid(round(x, y), y));
+const round = (x, y, face) => faceAngle(face) + x / radiusAt(y);
+const spot = (x, y, face) => solid(round(x, y, face), y);
+const ground = (x, y, face) => view(spot(x, y, face));
 // Which way a heading on the map points in the view.
-function heading(x, y, angle, at) {
-  const to = ground(x + Math.sin(angle) * 4, y + Math.cos(angle) * 4);
+function heading(x, y, angle, at, face) {
+  const to = ground(x + Math.sin(angle) * 4, y + Math.cos(angle) * 4, face);
   return Math.atan2(to.x - at.x, to.y - at.y);
 }
 function normal(a, y) {
@@ -1801,52 +2002,115 @@ function normal(a, y) {
   return n.map(v => v / size);
 }
 const facing = n => (n[0] * SIN_YAW + n[1] * COS_YAW) * COS_PITCH + n[2] * SIN_PITCH;
-// The light comes from high on the left, so the far side falls into violet.
-const SUN = [-0.78 * COS_YAW + 0.12 * SIN_YAW, 0.78 * SIN_YAW + 0.12 * COS_YAW, 0.61];
+// The light always comes from high on the left of the picture, so whichever way
+// the mountain is turned one side of it glows and the other falls into violet.
+const SUN = [0, 0, 0.61];
 const lit = n => Math.max(0, n[0] * SUN[0] + n[1] * SUN[1] + n[2] * SUN[2]);
 
-const SUMMIT = ground(0, PEAK), CAFE_SPOT = ground(CAFE_AT.x, CAFE_AT.y);
-// The village café, and a smaller restaurant on each run.
-const HOUSES = [{ ...CAFE_SPOT, k: 1, busy: () => world.inCafe / 14 },
-  ...HUTS.map(h => ({ ...ground(h.x, h.y), k: 0.8, hut: h, busy: () => h.inside / 6 }))];
-const LIFT_BASE = ground(LIFT.x0, LIFT.y0), LIFT_TOP = ground(LIFT.x1, LIFT.y1);
-const VILLAGE = ground(40, L + 60);
+// How high the snow is at any point in space, for telling what is behind what.
+const DOWN = [];
+for (let y = PEAK, r = 0; y < L + 1690; r += 10) {
+  while (y < L + 1690 && profile(PROFILE.r, y) < r) y += 2;
+  DOWN.push(y);
+}
+function heightAt(x, d) {
+  const r = Math.sqrt(x * x + d * d) / 10, k = Math.floor(r);
+  if (k >= DOWN.length - 1) return 0;
+  const y = DOWN[k] + (DOWN[k + 1] - DOWN[k]) * (r - k);
+  return profile(PROFILE.h, y) + relief(Math.atan2(x, d), y);
+}
+// Walk from a point towards the camera: does the mountain get in the way?
+const TOP = PROFILE.h[0];
+function hidden(w) {
+  const vx = SIN_YAW * COS_PITCH, vd = COS_YAW * COS_PITCH;
+  for (let t = 34; t < 7000; t *= 1.24) {
+    const h = w[2] + 9 + SIN_PITCH * t;
+    if (h > TOP) return false;
+    if (heightAt(w[0] + vx * t, w[1] + vd * t) > h) return true;
+  }
+  return false;
+}
+// The point on the mountain that is in the middle of the screen.
+function middle() {
+  const { x, y } = camera, vx = SIN_YAW * COS_PITCH, vd = COS_YAW * COS_PITCH;
+  const ox = COS_YAW * x + SIN_YAW * SIN_PITCH * y, od = -SIN_YAW * x + COS_YAW * SIN_PITCH * y, oh = -COS_PITCH * y;
+  for (let t = 7000; t > -7000; t -= 30) {
+    const w = [ox + vx * t, od + vd * t, oh + SIN_PITCH * t];
+    if (heightAt(w[0], w[1]) >= w[2]) return w;
+  }
+  return null;
+}
 
-// The trees beyond the pistes are scenery, and go right round to the skyline.
-const flankTrees = [];
-{
-  const r = makeRng(7);
-  for (let i = 0; i < 5200; i++) {
-    const y = 300 + Math.pow(r(), 0.62) * (L - 370), a = -1.5 + r() * 3.9, x = a * profile(PROFILE.r, y);
-    const past = Math.abs(x) - halfWidth(y) - 14;
-    if (past < 0 || r() < Math.min(0.72, past / 2600) || facing(normal(a, y)) < 0.1) continue;
-    const b = Math.floor(y / BAND);
-    const near = [b - 1, b, b + 1].some(j => (flankTrees[j] || []).concat(mountain.trees[j] || [])
-      .some(t => (t.x - x) ** 2 + (t.y - y) ** 2 < 56 * 56));
-    if (!near) file(flankTrees, { x, y, r: 9 + r() * 7 });
+let SUMMIT = { x: 0, y: 0 }, VILLAGE = { x: 0, y: 0 }, FOOT = 0;
+// Point the camera. Everything that stands still is put back in its place.
+function aim(yaw, pitch) {
+  camera.yaw = Math.atan2(Math.sin(yaw), Math.cos(yaw));
+  camera.pitch = Math.max(0.2, Math.min(1.2, pitch));
+  COS_YAW = Math.cos(camera.yaw); SIN_YAW = Math.sin(camera.yaw);
+  COS_PITCH = Math.cos(camera.pitch); SIN_PITCH = Math.sin(camera.pitch);
+  SUN[0] = -0.78 * COS_YAW + 0.12 * SIN_YAW;
+  SUN[1] = 0.78 * SIN_YAW + 0.12 * COS_YAW;
+  SUMMIT = view(solid(0, PEAK));
+  VILLAGE = { x: 0, y: profile(PROFILE.r, L + 60) * SIN_PITCH };
+  FOOT = VILLAGE.y + 60;
+  turns++;
+  for (const s of standing) Object.assign(s, view(s.w), { hid: hidden(s.w) });
+}
+// Turn on the spot: whatever is in the middle of the screen stays there. From
+// far off, turn the whole mountain about its own middle instead.
+function spin(yaw, pitch = 0) {
+  const about = !followed && camera.zoom > widest * 1.8 ? middle() : null, was = VILLAGE.y - SUMMIT.y;
+  const down = (camera.y - SUMMIT.y) / was, far = camera.zoom <= widest * 1.02;
+  aim(camera.yaw + yaw, camera.pitch + pitch);
+  if (about) Object.assign(camera, view(about));
+  else if (pitch) {
+    fit();
+    if (far) Object.assign(camera, whole());
+    else if (!followed) camera.y = SUMMIT.y + down * (VILLAGE.y - SUMMIT.y);
   }
 }
-// Everything that stands still, sorted by how far down the view it is.
-const treeRows = [], logRows = [];
-const row = y => Math.floor(y / BAND) + 60;
-for (const bands of [flankTrees, mountain.trees]) {
-  for (const band of bands) {
-    for (const t of band || []) {
-      if (t.pylon) continue;
-      const g = ground(t.x, t.y), k = row(g.y);
-      const dim = lit(normal(round(t.x, t.y), t.y)) < 0.35 ? 1 : 0;
-      const tone = Math.min(3, Math.floor(heightOf(t.y) * 4) + dim);
-      (treeRows[k] = treeRows[k] || []).push({ x: g.x, y: g.y, r: t.r, tone });
+
+// The village cafés and the restaurants on the hill.
+const standing = [];
+const stand = (thing, x, y, face) => { thing.w = spot(x, y, face); standing.push(thing); return thing; };
+const HOUSES = FACES.map((_, f) => stand({ k: 1, busy: () => world.inCafe[f] / 9 }, CAFE_AT.x, CAFE_AT.y, f))
+  .concat(HUTS.map(h => stand({ k: 0.8, hut: h, busy: () => h.inside / 6 }, h.x, h.y, h.face)));
+const STATIONS = FACES.flatMap((_, f) => [stand({ station: f }, LIFT.x0, LIFT.y0, f), stand({ station: f }, LIFT.x1, LIFT.y1, f)]);
+
+// The trees beyond the pistes are scenery, and fill the ridges between faces.
+const trees = [], moguls = [], logs = [], poles = [];
+const plant = (x, y, face, r) => {
+  const a = round(x, y, face);
+  trees.push({ w: solid(a, y), n: normal(a, y), r, tone: Math.min(2, Math.floor(heightOf(y) * 3.4)), x: 0, y: 0, at: 0, hid: false });
+};
+{
+  const r = makeRng(7), wildwood = [];
+  for (let i = 0; i < 9000; i++) {
+    const y = 420 + Math.pow(r(), 0.62) * (L - 480), a = r() * Math.PI * 2;
+    const face = Math.round(a / (Math.PI * 2 / 3)) % 3, x = Math.atan2(Math.sin(a - faceAngle(face)), Math.cos(a - faceAngle(face))) * radiusAt(y);
+    if (Math.abs(x) < halfWidth(y) + 14 || r() < 0.25) continue;
+    const w = [x, y, face], b = Math.floor(y / BAND);
+    if ([b - 1, b, b + 1].some(j => (wildwood[j] || []).some(t => t.f === face && (t.x - x) ** 2 + (t.y - y) ** 2 < 62 * 62))) continue;
+    file(wildwood, { x, y, f: face });
+    plant(x, y, face, 9 + r() * 7);
+  }
+  for (const m of mountain) {
+    for (const band of m.trees) for (const t of band || []) if (!t.pylon) plant(t.x, t.y, m.face, t.r);
+    for (const band of m.moguls) for (const q of band || []) moguls.push({ w: spot(q.x, q.y, m.face), r: q.r });
+    for (const band of m.logs) for (const l of band || []) {
+      logs.push({ a: stand({}, l.x1, l.y, m.face), b: stand({}, l.x2, l.y, m.face), mid: stand({}, (l.x1 + l.x2) / 2, l.y, m.face) });
     }
   }
 }
-for (const band of treeRows) if (band) band.sort((a, b) => a.y - b.y);
-for (const band of mountain.logs) {
-  for (const l of band || []) {
-    const a = ground(l.x1, l.y), b = ground(l.x2, l.y), k = row((a.y + b.y) / 2);
-    (logRows[k] = logRows[k] || []).push({ a, b });
+// Marker poles down both sides of every run, in the colour of its grade.
+const PAINT = { green: '#4fa36c', blue: '#4b86d8', red: '#dc4a3d', black: '#231d33', 'off-piste': '#e8913a' };
+RUNS.forEach((run, k) => {
+  for (let y = 260; y < L - 160; y += 150) for (const side of [-1, 1]) {
+    if (run.hut && side === run.hut.side && Math.abs(y - run.hut.y) < 90) continue;
+    poles.push(stand({ pole: PAINT[run.grade] }, laneX(k, y) + side * (run.half + 5), y, run.face));
   }
-}
+});
+const LABELS = RUNS.map((run, k) => stand({ run }, laneX(k, k % 2 ? 1950 : 1350), k % 2 ? 1950 : 1350, run.face));
 
 // One soft round light, painted once and reused for every glow and every wisp
 // of mist: stamping an image is far cheaper than a fresh gradient or a blur.
@@ -1870,128 +2134,263 @@ function glow(art, x, y, rx, ry, alpha) {
   ctx.globalAlpha = 1;
 }
 
-// The skyline: the widest the mountain gets at each height in the view.
-const SKY_STEP = 14, skyline = [];
-{
-  for (let y = PEAK; y <= L; y += y < 60 ? 3 : 11) {
-    for (let a = -2.7; a <= 3.5; a += 0.03) {
-      const g = view(solid(a, y)), k = Math.floor((g.y - SUMMIT.y) / SKY_STEP);
-      if (k < 0) continue;
-      const s = skyline[k] = skyline[k] || [Infinity, -Infinity];
-      s[0] = Math.min(s[0], g.x);
-      s[1] = Math.max(s[1], g.x);
-    }
-  }
-  for (let k = 0; k < skyline.length; k++) {     // never narrower than just above
-    const up = skyline[k - 1] || [SUMMIT.x, SUMMIT.x], s = skyline[k] = skyline[k] || up.slice();
-    s[0] = Math.min(s[0], up[0]);
-    s[1] = Math.max(s[1], up[1]);
-  }
-}
-const FOOT = SUMMIT.y + skyline.length * SKY_STEP;
-const outline = new Path2D();
-outline.moveTo(SUMMIT.x, SUMMIT.y - 4);
-for (const side of [1, 0]) {
-  const at = k => [(skyline[Math.max(0, k - 1)][side] + skyline[k][side] + skyline[Math.min(skyline.length - 1, k + 1)][side]) / 3,
-    SUMMIT.y + (k + 0.5) * SKY_STEP];
-  for (let i = 1; i < skyline.length; i++) outline.lineTo(...at(side ? i : skyline.length - i));
-}
-outline.closePath();
-// Is this part of the view all snow, with no sky or skyline in it?
-function allSnow(top, left, right) {
-  const k = Math.floor((top - SUMMIT.y) / SKY_STEP);
-  return k >= 2 && (k >= skyline.length || (skyline[k][0] + 40 < left && skyline[k][1] - 40 > right));
+// A single slender flame of a tree, with two soft folds, r wide at the skirt.
+const TREE_TONES = [['#c08a86', '#8d5a70'], ['#a06f80', '#6d4668'], ['#7a5678', '#4d3660'], ['#5a4570', '#352a54']];
+function paintTree(g, r, [light, dark]) {
+  const tone = g.createLinearGradient(0, -r * 3.4, 0, r * 0.5);
+  tone.addColorStop(0, light);
+  tone.addColorStop(1, dark);
+  g.fillStyle = tone;
+  g.beginPath();
+  g.moveTo(0, -r * 3.5);
+  g.bezierCurveTo(r * 0.3, -r * 2.3, r * 0.55, -r * 1.7, r * 0.62, -r * 1.35);
+  g.quadraticCurveTo(r * 0.5, -r * 1.3, r * 0.42, -r * 1.28);
+  g.quadraticCurveTo(r * 0.8, -r * 0.5, r * 1.0, r * 0.15);
+  g.quadraticCurveTo(0, r * 0.6, -r * 1.0, r * 0.15);
+  g.quadraticCurveTo(-r * 0.8, -r * 0.5, -r * 0.42, -r * 1.28);
+  g.quadraticCurveTo(-r * 0.5, -r * 1.3, -r * 0.62, -r * 1.35);
+  g.bezierCurveTo(-r * 0.55, -r * 1.7, -r * 0.3, -r * 2.3, 0, -r * 3.5);
+  g.fill();
+  g.fillStyle = 'rgba(255,226,186,0.2)';       // light catching the near side
+  g.beginPath();
+  g.moveTo(0, -r * 3.5);
+  g.quadraticCurveTo(-r * 0.5, -r * 1.8, -r * 1.0, r * 0.15);
+  g.quadraticCurveTo(-r * 0.4, -r * 0.9, 0, -r * 3.5);
+  g.fill();
 }
 
-// The snow is shaded once, from the real slope of the ground, into a small soft
-// picture that is stretched over the outline. Light changes slowly across snow,
-// so it survives being enlarged, and it costs one fill however close you are.
-const RAMP = [[0, [253, 230, 194]], [0.2, [249, 211, 172]], [0.5, [230, 172, 156]], [0.8, [180, 134, 160]], [1, [139, 112, 155]]];
-const SHADE = [88, 68, 128];
+// --- the snow, drawn by the graphics card -------------------------------------
+
+// The mountain is a real 3D mesh, so it can be turned freely. The graphics card
+// draws the snow, the moguls and, from far off, the trees, to a canvas of its
+// own, and that is stamped under everything else, which is still drawn by hand.
 const PLAIN = 'rgb(139,112,155)';
-const SNOW_SCALE = 0.25;
-const snowBox = { x: skyline[skyline.length - 1][0] - 80, y: SUMMIT.y - 80 };
-const snowArt = document.createElement('canvas');
-{
-  snowArt.width = Math.ceil((skyline[skyline.length - 1][1] + 80 - snowBox.x) * SNOW_SCALE);
-  snowArt.height = Math.ceil((FOOT + 80 - snowBox.y) * SNOW_SCALE);
-  const raw = document.createElement('canvas');
-  raw.width = snowArt.width;
-  raw.height = snowArt.height;
-  const g = raw.getContext('2d');
-  const base = lit([0, 0, 1]);
-  const colour = (a, y) => {
-    const f = Math.min(1, heightOf(y) * 1.04);
-    let i = 1;
-    while (RAMP[i][0] < f) i++;
-    const [f0, c0] = RAMP[i - 1], [f1, c1] = RAMP[i], m = (f - f0) / (f1 - f0);
-    const light = Math.max(0, Math.min(1.06, 0.12 + 0.88 * lit(normal(a, y)) / base));
-    const calm = f > 0.8 ? (f - 0.8) / 0.2 : 0;   // settle into the plain
-    const s = light + (1 - light) * calm;
-    // Runs are ribbons of smoother, lighter snow that melt into the village.
-    let groomed = 0;
-    if (y > 20 && y < L - 60) {
-      const x = a * profile(PROFILE.r, Math.max(0, y));
-      RUNS.forEach((run, k) => {
-        const off = Math.abs(x - laneX(k, y)) / run.half;
-        groomed = Math.max(groomed, Math.min(1, Math.max(0, (1.35 - off) / 0.4)));
-      });
-      groomed *= 0.3 * Math.min(1, (L - 60 - y) / 700);
-    }
-    return 'rgb(' + c0.map((v, c) => {
-      let w = v + (c1[c] - v) * m;
-      w = SHADE[c] + (w - SHADE[c]) * Math.min(1, s) + Math.max(0, s - 1) * 60;
-      return Math.round(Math.min(255, w + (255 - w) * groomed));
-    }).join() + ')';
+const earth = document.createElement('canvas');
+const gl = earth.getContext('webgl', { alpha: true, antialias: true, premultipliedAlpha: true });
+
+// Everything painted on the snow: smoother ribbons down the runs, edged in the
+// colour of their grade like a piste map.
+function paintRuns() {
+  const c = document.createElement('canvas'), W = c.width = 2048, H = c.height = 1024, g = c.getContext('2d');
+  const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)).join();
+  const bar = (k, y, from, to, colour) => {
+    const face = RUNS[k].face, x = laneX(k, y), at = v => {
+      const a = round(x + v, y, face), t = Math.atan2(Math.sin(a), Math.cos(a));
+      return (t / (Math.PI * 2) + 0.5) * W;
+    };
+    const u = at(from), w = Math.max(1, at(to) - u);
+    g.fillStyle = colour;
+    g.fillRect(u, (y - PEAK) / (L + 1700 - PEAK) * H, w, 12 / (L + 1700 - PEAK) * H + 0.6);
   };
-  const angles = [];
-  for (let a = -2.3; a < 3.1; a += Math.abs(a) < 0.6 ? 0.016 : 0.045) angles.push(a);
-  angles.sort((p, q) => Math.abs(q - YAW) - Math.abs(p - YAW));       // furthest round first
-  for (const a of angles) {
-    const w = Math.abs(a) < 0.6 ? 0.018 : 0.05;
-    for (let y = PEAK; y < L + 260; y += 30) {
-      if (facing(normal(a + w / 2, y + 15)) < -0.05) continue;
-      const q = [[a, y], [a + w, y], [a + w, y + 33], [a, y + 33]].map(([b, v]) => view(solid(b, v)));
-      g.fillStyle = g.strokeStyle = colour(a + w / 2, y + 15);
-      g.beginPath();
-      for (const p of q) g.lineTo((p.x - snowBox.x) * SNOW_SCALE, (p.y - snowBox.y) * SNOW_SCALE);
-      g.closePath();
-      g.fill();
-      g.stroke();
+  g.filter = 'blur(0.7px)';
+  RUNS.forEach((run, k) => {
+    const paint = rgb(PAINT[run.grade]);
+    for (let y = 60; y < L - 40; y += 11) {
+      const fade = Math.min(1, (L - 40 - y) / 500) * Math.min(1, (y - 40) / 160);
+      if (run.kind) for (const [w, a] of [[1.16, 0.1], [1.05, 0.14], [0.95, 0.16]]) bar(k, y, -run.half * w, run.half * w, 'rgba(255,248,238,' + a * fade + ')');
+      if (!run.kind && y % 66 > 33) continue;            // off-piste is only a dotted line
+      for (const side of [-1, 1]) bar(k, y, side * (run.half + 5) - 6, side * (run.half + 5) + 6, 'rgba(' + paint + ',' + 0.62 * fade + ')');
     }
-  }
-  const s = snowArt.getContext('2d');
-  s.filter = 'blur(4px)';
-  s.drawImage(raw, 0, 0);
-  s.filter = 'none';
-  // Bleed the colour outwards, so the blur leaves no pale rim at the skyline.
-  s.globalCompositeOperation = 'destination-over';
-  for (const d of [0, 3, 6, 10]) {
-    for (const [ox, oy] of [[-d, 0], [d, 0], [0, d], [0, -d]]) s.drawImage(raw, ox, oy);
-  }
+  });
+  return c;
 }
-let snowFill = null;
-function snowPattern() {
-  if (!snowFill) {
-    snowFill = ctx.createPattern(snowArt, 'no-repeat');
-    snowFill.setTransform(new DOMMatrix([1 / SNOW_SCALE, 0, 0, 1 / SNOW_SCALE, snowBox.x, snowBox.y]));
+function paintSprites() {
+  const c = document.createElement('canvas');
+  c.width = 1024;
+  c.height = 256;
+  const g = c.getContext('2d');
+  TREE_TONES.forEach((tone, i) => {
+    g.setTransform(1, 0, 0, 1, 64 + i * 128, 226);
+    paintTree(g, 56, tone);
+  });
+  g.setTransform(1, 0, 0, 1, 576, 64);           // a mogul: bright shoulder, blue hollow
+  for (const [x, y, r, colour] of [[10, 14, 50, '92,66,128'], [-9, -9, 44, '255,246,230']]) {
+    const s = g.createRadialGradient(x, y, 0, x, y, r);
+    s.addColorStop(0, 'rgba(' + colour + ',0.8)');
+    s.addColorStop(0.5, 'rgba(' + colour + ',0.45)');
+    s.addColorStop(1, 'rgba(' + colour + ',0)');
+    g.fillStyle = s;
+    g.fillRect(-64, -64, 128, 128);
   }
-  return snowFill;
+  return c;
 }
 
-// Wind ripples in the snow, like sand, following the ground.
-const ripples = [];      // one path per stretch of the view, so only what is in sight is drawn
-const STRETCH = 300;
-for (let i = 0; i < 620; i++) {
-  const y = 60 + noise(i + 50) * (L + 60), a = -1 + noise(i + 900) * 2.6, w = 26 + noise(i + 7) * 70;
-  if (facing(normal(a, y)) < 0.3) continue;
-  const x = a * profile(PROFILE.r, y);
-  const [p, c, m, d, e] = [[-w, 0], [-w * 0.3, -8 - noise(i) * 8], [w * 0.2, 0], [w * 0.6, 7], [w, -2]].map(([dx, dy]) => ground(x + dx, y + dy));
-  const part = Math.floor((p.y - SUMMIT.y) / STRETCH), path = ripples[part] = ripples[part] || new Path2D();
-  path.moveTo(p.x, p.y);
-  path.quadraticCurveTo(c.x, c.y, m.x, m.y);
-  path.quadraticCurveTo(d.x, d.y, e.x, e.y);
+const PROJECT = `
+  uniform vec4 turn;                       // cos yaw, sin yaw, cos pitch, sin pitch
+  uniform vec4 look;                       // camera x and y, then scale
+  vec4 project(vec3 p, vec2 off, float near) {
+    float deep = p.x * turn.y + p.y * turn.x;
+    vec2 v = vec2(p.x * turn.x - p.y * turn.y, deep * turn.w - p.z * turn.z) + off;
+    return vec4((v.x - look.x) * look.z, (look.y - v.y) * look.w, -(deep * turn.z + p.z * turn.w + near) / 9000.0, 1.0);
+  }`;
+const SHADERS = {
+  snow: [`attribute vec3 at; attribute vec3 face; attribute vec3 map;
+    varying vec3 n; varying vec3 m;` + PROJECT + `
+    void main() { n = face; m = map; gl_Position = project(at, vec2(0.0), 0.0); }`,
+  `precision highp float; varying vec3 n; varying vec3 m;
+    uniform sampler2D art; uniform vec3 sun; uniform float close;
+    vec3 ramp(float f) {
+      vec3 c = mix(vec3(253., 230., 194.), vec3(249., 211., 172.), clamp(f / .2, 0., 1.));
+      c = mix(c, vec3(230., 172., 156.), clamp((f - .2) / .3, 0., 1.));
+      c = mix(c, vec3(180., 134., 160.), clamp((f - .5) / .3, 0., 1.));
+      return mix(c, vec3(139., 112., 155.), clamp((f - .8) / .2, 0., 1.)) / 255.;
+    }
+    void main() {
+      float down = m.z, f = clamp(down / ${L}.0 * 1.04, 0., 1.);
+      vec4 run = texture2D(art, vec2(m.x, (down + ${-PEAK}.0) / ${L + 1700 - PEAK}.0));
+      // The colours are for reading from afar; near to, the poles do that job.
+      float tint = run.a > .01 ? 1. - min(run.r, min(run.g, run.b)) / run.a : 0.;
+      // (Orange marks an ungroomed run, so nothing at all is left there.)
+      float orange = run.a > .01 ? smoothstep(.08, .18, min(run.r - run.b, run.g - run.b) / run.a) : 0.;
+      run = mix(run, vec4(1., .97, .93, 1.) * .3 * smoothstep(0., .3, run.a) * (1. - orange), min(1., close * 2.5) * smoothstep(.1, .22, tint));
+      float light = .12 + .88 * max(0., dot(normalize(n), sun)) / .61;
+      light = mix(light, 1., clamp((f - .8) / .2, 0., 1.));
+      // Close up: combed corduroy on the runs, and wind ripples everywhere else.
+      float combed = smoothstep(.25, .4, run.a) * step(run.r * .8, run.b);
+      float wind = sin(down * .16 + 2.2 * sin(m.y * .017) + 1.3 * sin(m.y * .041 + down * .013));
+      light += close * (combed * .022 * sin(m.y * 1.5) + (1. - combed) * .03 * wind * smoothstep(-.6, .6, sin(m.y * .006 + down * .004)));
+      vec3 dark = vec3(88., 68., 128.) / 255.;
+      vec3 c = dark + (ramp(f) - dark) * min(light, 1.) + max(0., light - 1.) * .24;
+      c = c * (1. - run.a) + run.rgb * mix(.8, 1., min(light, 1.));
+      float rim = 1. - smoothstep(${L + 700}.0, ${L + 1600}.0, down);
+      gl_FragColor = vec4(c * rim, rim);
+    }`],
+  sprite: [`attribute vec3 at; attribute vec3 face; attribute vec4 card;
+    uniform vec3 sun; varying vec2 uv; varying float shade;` + PROJECT + `
+    void main() {
+      uv = card.zw; shade = .78 + .22 * smoothstep(.1, .5, dot(face, sun));
+      // Trees stand up, so their tops are nearer to a camera looking down.
+      gl_Position = project(at, card.xy, 16.0 - min(0., card.y) * turn.w / max(.3, turn.z));
+    }`,
+  `precision mediump float; varying vec2 uv; varying float shade; uniform sampler2D art; uniform float cut;
+    void main() { vec4 c = texture2D(art, uv); if (c.a < cut) discard; gl_FragColor = vec4(c.rgb * shade, c.a); }`],
+};
+const COLUMNS = 288, ROWS = 120;
+let earthwork = null;
+function buildEarth() {
+  const program = ([vs, fs]) => {
+    const p = gl.createProgram();
+    for (const [type, text] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) {
+      const s = gl.createShader(type);
+      gl.shaderSource(s, text);
+      gl.compileShader(s);
+      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS) && !gl.isContextLost()) throw new Error(gl.getShaderInfoLog(s));
+      gl.attachShader(p, s);
+    }
+    gl.linkProgram(p);
+    return p;
+  };
+  const store = (type, data) => { const b = gl.createBuffer(); gl.bindBuffer(type, b); gl.bufferData(type, data, gl.STATIC_DRAW); return b; };
+  const picture = art => {
+    const t = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, art);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    return t;
+  };
+  const verts = [], index = [];
+  for (let j = 0; j <= ROWS; j++) {
+    const y = j < 14 ? PEAK + j * 20 : 70 + Math.pow((j - 14) / (ROWS - 14), 1.15) * (L + 1610);
+    for (let i = 0; i <= COLUMNS; i++) {
+      const a = (i / COLUMNS - 0.5) * Math.PI * 2;
+      verts.push(...solid(a, y), ...normal(a, y), i / COLUMNS, a * radiusAt(y), y);
+      if (i < COLUMNS && j < ROWS) { const k = j * (COLUMNS + 1) + i, d = k + COLUMNS + 1; index.push(k, d, k + 1, k + 1, d, d + 1); }
+    }
+  }
+  const cards = [];
+  const card = (w, n, x0, y0, x1, y1, u0, v0, u1, v1) => {
+    for (const [x, y, u, v] of [[x0, y0, u0, v0], [x1, y0, u1, v0], [x0, y1, u0, v1], [x0, y1, u0, v1], [x1, y0, u1, v0], [x1, y1, u1, v1]]) cards.push(...w, ...n, x, y, u, v);
+  };
+  for (const { w, r } of moguls) card(w, [0, 0, 1], -r * 1.7, -r * 1.05, r * 1.7, r * 1.05, 0.5, 0, 0.625, 0.5);
+  for (const { w, n, r, tone } of trees) {
+    const k = r / 56;
+    card(w, n, -64 * k, -226 * k, 64 * k, 30 * k, tone / 8, 0, (tone + 1) / 8, 1);
+  }
+  earthwork = {
+    snow: program(SHADERS.snow), sprite: program(SHADERS.sprite), index: store(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(index)), count: index.length,
+    verts: store(gl.ARRAY_BUFFER, new Float32Array(verts)), cards: store(gl.ARRAY_BUFFER, new Float32Array(cards)),
+    runs: picture(paintRuns()), sprites: picture(paintSprites()),
+  };
+  gl.enable(gl.DEPTH_TEST);
+  gl.enable(gl.BLEND);
+  gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
 }
+if (gl) {
+  buildEarth();
+  earth.addEventListener('webglcontextlost', e => { e.preventDefault(); earthwork = null; });
+  earth.addEventListener('webglcontextrestored', () => { buildEarth(); painted = wasAt = ''; });
+}
+
+function drawEarth() {
+  if (!earthwork) return drawPlainEarth();
+  if (earth.width !== canvas.width || earth.height !== canvas.height) { earth.width = canvas.width; earth.height = canvas.height; }
+  const z = camera.zoom, scale = [z * 2 / width, z * 2 / height], far = z < FAR;
+  const use = (program, buffer, parts, art) => {
+    gl.useProgram(program);
+    gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+    const stride = parts.reduce((s, [, n]) => s + n * 4, 0);
+    let from = 0;
+    for (const [name, n] of parts) {
+      const k = gl.getAttribLocation(program, name);
+      gl.enableVertexAttribArray(k);
+      gl.vertexAttribPointer(k, n, gl.FLOAT, false, stride, from);
+      from += n * 4;
+    }
+    const u = name => gl.getUniformLocation(program, name);
+    gl.uniform4f(u('turn'), COS_YAW, SIN_YAW, COS_PITCH, SIN_PITCH);
+    gl.uniform4f(u('look'), camera.x, camera.y, ...scale);
+    gl.uniform3f(u('sun'), ...SUN);
+    gl.bindTexture(gl.TEXTURE_2D, art);
+    return u;
+  };
+  gl.viewport(0, 0, earth.width, earth.height);
+  gl.clearColor(0, 0, 0, 0);
+  gl.depthMask(true);
+  gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  let u = use(earthwork.snow, earthwork.verts, [['at', 3], ['face', 3], ['map', 3]], earthwork.runs);
+  gl.uniform1f(u('close'), Math.max(0, Math.min(1, (z - 0.8) / 1.4)));
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, earthwork.index);
+  gl.drawElements(gl.TRIANGLES, earthwork.count, gl.UNSIGNED_SHORT, 0);
+  u = use(earthwork.sprite, earthwork.cards, [['at', 3], ['face', 3], ['card', 4]], earthwork.sprites);
+  gl.depthMask(false);
+  gl.uniform1f(u('cut'), 0.01);
+  gl.drawArrays(gl.TRIANGLES, 0, moguls.length * 6);
+  if (far) {
+    gl.depthMask(true);
+    gl.uniform1f(u('cut'), 0.45);
+    gl.drawArrays(gl.TRIANGLES, moguls.length * 6, trees.length * 6);
+  }
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.drawImage(earth, 0, 0);
+  ctx.restore();
+}
+
+// Without a graphics card to lean on, a coarser mountain painted by hand.
+const RAMP = [[0, [253, 230, 194]], [0.2, [249, 211, 172]], [0.5, [230, 172, 156]], [0.8, [180, 134, 160]], [1, [139, 112, 155]]];
+let tiles = null;
+function drawPlainEarth() {
+  tiles = tiles || Array.from({ length: 72 * 38 }, (_, i) => {
+    const a = (i % 72) / 72 * Math.PI * 2, y = PEAK + Math.floor(i / 72) * 120, w = Math.PI / 36 * 1.04;
+    const f = Math.min(1, heightOf(y + 60) * 1.04), k = Math.max(1, RAMP.findIndex(([at]) => at >= f)), [f0, c0] = RAMP[k - 1], [f1, c1] = RAMP[k];
+    return { q: [solid(a, y), solid(a + w, y), solid(a + w, y + 124), solid(a, y + 124)], n: normal(a + w / 2, y + 60),
+      c: c0.map((v, j) => v + (c1[j] - v) * (f - f0) / (f1 - f0)), calm: Math.max(0, (f - 0.8) / 0.2) };
+  });
+  const deep = t => t.q[0][0] * SIN_YAW + t.q[0][1] * COS_YAW;
+  for (const t of tiles.filter(t => facing(t.n) > -0.02).sort((s, t) => deep(s) - deep(t))) {
+    const s = Math.min(1, 0.12 + 0.88 * lit(t.n) / 0.61), m = s + (1 - s) * t.calm;
+    ctx.fillStyle = ctx.strokeStyle = 'rgb(' + t.c.map((v, j) => Math.round([88, 68, 128][j] + (v - [88, 68, 128][j]) * m)).join() + ')';
+    ctx.lineWidth = 1 / camera.zoom;
+    ctx.beginPath();
+    for (const w of t.q) { const g = view(w); ctx.lineTo(g.x, g.y); }
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  }
+}
+
 const ranges = [0, 1, 2].map(k => {
   const path = new Path2D(), points = [];
   for (let i = 0; i <= 12; i++) {
@@ -2007,55 +2406,33 @@ const ranges = [0, 1, 2].map(k => {
   return path;
 });
 const stars = Array.from({ length: 70 }, (_, i) => ({ x: noise(i + 1), y: noise(i + 400) * 0.42, r: 0.4 + noise(i + 800) * 0.8 }));
-const glints = Array.from({ length: 1100 }, (_, i) => {
-  const y = 20 + noise(i + 11) * (L + 90), a = -0.9 + noise(i + 1300) * 2.3;
-  return { ...view(solid(a, y)), phase: noise(i + 77) * 6.28, seen: facing(normal(a, y)) > 0.25 };
-}).filter(g => g.seen);
+const glints = Array.from({ length: 2400 }, (_, i) => {
+  const y = 20 + noise(i + 11) * (L + 90), a = noise(i + 1300) * 6.283;
+  return { w: solid(a, y), n: normal(a, y), phase: noise(i + 77) * 6.28 };
+});
 const flakes = Array.from({ length: 70 }, (_, i) => ({ x: noise(i + 5), y: noise(i + 205), d: 0.4 + noise(i + 405) }));
 
 // Trees are painted once per zoom level into small images, then stamped. There
 // is a set for each height on the hill, so they darken towards the valley.
 const TREE_SIZES = [10, 12, 15];
-const TREE_TONES = [['#c08a86', '#8d5a70'], ['#a06f80', '#6d4668'], ['#7a5678', '#4d3660'], ['#5a4570', '#352a54']];
 const treeArt = { zoom: 0, art: [] };
 function paintTrees() {
   const z = Math.min(8, camera.zoom * dpr);
   if (Math.abs(z / treeArt.zoom - 1) < 0.06) return;
   treeArt.zoom = z;
-  treeArt.art = TREE_TONES.map(([lit, dark]) => TREE_SIZES.map(r => {
+  treeArt.art = TREE_TONES.map(tone => TREE_SIZES.map(r => {
     const c = document.createElement('canvas');
     c.width = Math.ceil(r * 2.4 * z) + 2;
     c.height = Math.ceil(r * 4.4 * z) + 2;
     const g = c.getContext('2d');
     g.setTransform(z, 0, 0, z, c.width / 2, r * 3.7 * z);
-    const tone = g.createLinearGradient(0, -r * 3.4, 0, r * 0.5);
-    tone.addColorStop(0, lit);
-    tone.addColorStop(1, dark);
-    g.fillStyle = tone;
-    // A single slender flame of a shape, with two soft folds.
-    g.beginPath();
-    g.moveTo(0, -r * 3.5);
-    g.bezierCurveTo(r * 0.3, -r * 2.3, r * 0.55, -r * 1.7, r * 0.62, -r * 1.35);
-    g.quadraticCurveTo(r * 0.5, -r * 1.3, r * 0.42, -r * 1.28);
-    g.quadraticCurveTo(r * 0.8, -r * 0.5, r * 1.0, r * 0.15);
-    g.quadraticCurveTo(0, r * 0.6, -r * 1.0, r * 0.15);
-    g.quadraticCurveTo(-r * 0.8, -r * 0.5, -r * 0.42, -r * 1.28);
-    g.quadraticCurveTo(-r * 0.5, -r * 1.3, -r * 0.62, -r * 1.35);
-    g.bezierCurveTo(-r * 0.55, -r * 1.7, -r * 0.3, -r * 2.3, 0, -r * 3.5);
-    g.fill();
-    // Light catching the side nearest the summit.
-    g.fillStyle = 'rgba(255,226,186,0.2)';
-    g.beginPath();
-    g.moveTo(0, -r * 3.5);
-    g.quadraticCurveTo(-r * 0.5, -r * 1.8, -r * 1.0, r * 0.15);
-    g.quadraticCurveTo(-r * 0.4, -r * 0.9, 0, -r * 3.5);
-    g.fill();
+    paintTree(g, r, tone);
     return { c, r, w: c.width / z, h: c.height / z };
   }));
 }
 
 function drawTree(t) {
-  const tone = treeArt.art[t.tone];
+  const tone = treeArt.art[t.tone + (lit(t.n) < 0.3 ? 1 : 0)];
   const a = tone[t.r < 11 ? 0 : t.r < 13.5 ? 1 : 2];
   ctx.drawImage(a.c, t.x - a.w / 2, t.y - a.r * 3.7, a.w, a.h);
 }
@@ -2083,17 +2460,16 @@ function disc(x, y, r) {
 }
 
 // Two clean arcs behind a carver; a wide scraped band behind a snowplough.
-// Tracks are laid down in the view, one point for each ski: x, y, x, y, touching.
-const TRACK = 5;
+// Tracks are laid down in space, one point for each ski, and whether they touch.
+const TRACK = 7;
 function layTrack(p) {
   const off = 1.8 + (1 - p.style) * 1.6, dx = Math.cos(p.angle) * off, dy = -Math.sin(p.angle) * off;
-  const a = ground(p.x - dx, p.y - dy), b = ground(p.x + dx, p.y + dy);
-  p.trail.push(a.x, a.y, b.x, b.y, p.air > 0 ? 0 : 1);
+  p.trail.push(...spot(p.x - dx, p.y - dy, p.face), ...spot(p.x + dx, p.y + dy, p.face), p.air > 0 ? 0 : 1);
   if (p.trail.length > TRACK * 110) p.trail.splice(0, TRACK);
 }
 function drawTrail(p) {
   const t = p.trail;
-  if (t.length < TRACK * 2) return;
+  if (t.length < TRACK * 2 || p.hid) return;
   const close = camera.zoom > 1, skid = 1 - p.style;
   ctx.strokeStyle = dusk((p === followed ? 0.34 : 0.2) - skid * 0.07);
   ctx.lineWidth = close ? 0.9 + skid * 2 : 1 / camera.zoom;
@@ -2102,9 +2478,10 @@ function drawTrail(p) {
   for (let ski = 0; ski < (close ? 2 : 1); ski++) {
     let down = false;
     for (let i = 0; i < t.length; i += TRACK) {
-      const x = t[i + ski * 2], y = t[i + ski * 2 + 1];
-      if (down && t[i + 4]) ctx.lineTo(x, y); else ctx.moveTo(x, y);
-      down = !!t[i + 4];
+      const k = i + ski * 3, deep = t[k] * SIN_YAW + t[k + 1] * COS_YAW;
+      const x = t[k] * COS_YAW - t[k + 1] * SIN_YAW, y = deep * SIN_PITCH - t[k + 2] * COS_PITCH;
+      if (down && t[i + 6]) ctx.lineTo(x, y); else ctx.moveTo(x, y);
+      down = !!t[i + 6];
     }
     if (down && p.air <= 0) {             // join up with the skis themselves
       const off = (1.8 + skid * 1.6) * (ski ? 1 : -1);
@@ -2131,6 +2508,11 @@ const indoors = p => p.state === 'cafe' || p.state === 'lunch';
 function posePerson(p) {
   const down = p.state === 'fallen' || p.state === 'hurt', skiing = upright(p);
   const ease = (key, to, rate) => { p[key] = (p[key] || 0) + (to - (p[key] || 0)) * rate; };
+  let lump = 0;
+  if (skiing && p.air <= 0 && RUNS[p.run].moguls) {
+    for (const q of mountain[p.face].moguls[Math.floor(p.y / BAND)] || []) lump = Math.max(lump, 1 - ((q.x - p.x) ** 2 + (q.y - p.y) ** 2) / (q.r * q.r));
+  }
+  ease('lump', lump * 4.5, 0.3);
   ease('flop', down ? 1 : 0, 0.12);
   // Good skiers lean right into a turn; beginners stand up stiffly.
   ease('tilt', down ? p.sprawl : skiing ? p.turn * (0.08 + 0.3 * p.style) - p.angle * 0.12 : 0, 0.14);
@@ -2151,7 +2533,7 @@ function drawPerson(p) {
   const down = p.state === 'fallen' || p.state === 'hurt', skiing = upright(p), riding = p.state === 'lift';
   const walking = p.state === 'walk' || (p.state === 'queue' && !p.settled);
   const t = p.time, id = p.id, flop = p.flop || 0, wedge = p.wedge || 0, crouch = p.crouch || 0;
-  const hop = p.air > 0 ? Math.sin(Math.PI * (1 - p.air / CONFIG.airTime)) * 14 : 0;
+  const hop = p.air > 0 ? Math.sin(Math.PI * (1 - p.air / CONFIG.airTime)) * 14 : p.lump || 0;
   const bob = walking ? Math.abs(Math.sin(t * 7)) * 0.9 : p.state === 'snowman' ? Math.abs(Math.sin(t * 5)) * 1.4 : 0;
   const trousers = TROUSERS[(id >> 1) % TROUSERS.length], trim = TRIM[id % TRIM.length];
   const stance = 1.7 + wedge * 5;
@@ -2311,7 +2693,7 @@ function drawDeer(d) {
   shadow(d.x, d.y + 1, 24 * k, 3 * k);
   ctx.save();
   ctx.translate(d.x, d.y - hop);
-  ctx.scale(d.face * k, k);
+  ctx.scale(d.flip * k, k);
   ctx.rotate(-run * Math.sin(t) * 0.06);
   ctx.lineCap = ctx.lineJoin = 'round';
   ctx.strokeStyle = dark;
@@ -2360,7 +2742,7 @@ function drawMarmot(q) {
   ctx.rect(q.x - 9, q.y - 20, 18, 21);
   ctx.clip();
   ctx.translate(q.x, q.y + (1 - q.up) * 13);
-  ctx.scale(q.face, 1);
+  ctx.scale(q.flip, 1);
   ctx.fillStyle = '#9a6b4c';
   ctx.beginPath();
   ctx.ellipse(0, -4.6, 3.1, 5.2, 0, 0, 6.29);
@@ -2462,19 +2844,13 @@ function drawSled(s) {
   ctx.restore();
 }
 
-const pylons = mountain.pylons.map(p => ground(p.x, p.y));
-const cables = [-9, 9].map(side => {
-  const path = new Path2D();
-  for (let i = 0; i <= 60; i++) {
-    const f = i / 60, g = ground(LIFT.x0 + (LIFT.x1 - LIFT.x0) * f + side, LIFT.y0 + (LIFT.y1 - LIFT.y0) * f);
-    path.lineTo(g.x, g.y - 24);
-  }
-  return path;
-});
+const pylons = mountain.flatMap(m => m.pylons.map(p => stand({ face: m.face }, p.x, p.y, m.face)));
+const cables = FACES.flatMap((_, f) => [-9, 9].map(side => Array.from({ length: 41 }, (_, i) =>
+  stand({}, LIFT.x0 + (LIFT.x1 - LIFT.x0) * i / 40 + side, LIFT.y0 + (LIFT.y1 - LIFT.y0) * i / 40, f))));
 function drawLift(top, bottom) {
   ctx.lineCap = ctx.lineJoin = 'round';
   for (const p of pylons) {
-    if (p.y < top || p.y > bottom + 60) continue;
+    if (p.hid || p.y < top || p.y > bottom + 60) continue;
     shadow(p.x, p.y + 3, 30, 1.5);
     ctx.strokeStyle = dusk(0.75);
     ctx.lineWidth = Math.max(1.8, 1 / camera.zoom);
@@ -2486,11 +2862,15 @@ function drawLift(top, bottom) {
   }
   ctx.strokeStyle = dusk(0.55);
   ctx.lineWidth = Math.max(0.6, 0.8 / camera.zoom);
-  for (const path of cables) ctx.stroke(path);
+  for (const cable of cables) {
+    ctx.beginPath();
+    cable.forEach((c, i) => i && !c.hid && !cable[i - 1].hid ? ctx.lineTo(c.x, c.y - 24) : ctx.moveTo(c.x, c.y - 24));
+    ctx.stroke();
+  }
   // Every chair carries a small lantern, so the line reads as a string of lights.
-  for (let i = 0; i < CHAIRS; i++) {
-    const place = chairPlace(world, i), c = ground(place.x, place.y);
-    if (c.y < top || c.y > bottom + 40) continue;
+  for (const lift of world.lifts) for (let i = 0; i < CHAIRS; i++) {
+    const place = chairPlace(lift, i), w = spot(place.x, place.y, lift.face), c = view(w);
+    if (c.y < top || c.y > bottom + 40 || hidden(w)) continue;
     if (camera.zoom > 0.4) {
       ctx.strokeStyle = dusk(0.85);
       ctx.lineWidth = 0.9;
@@ -2509,7 +2889,7 @@ function drawLift(top, bottom) {
   }
 }
 
-function drawStation(x, y) {
+function drawStation({ x, y, station }) {
   shadow(x, y - 18, 34, 22);
   ctx.fillStyle = '#4a3560';
   ctx.beginPath();
@@ -2524,7 +2904,7 @@ function drawStation(x, y) {
   ctx.beginPath();
   ctx.ellipse(x, y - 28, 10, 4.5, 0, 0, 6.29);
   ctx.stroke();
-  const a = world.liftAt / 9;
+  const a = world.lifts[station].at / 9;
   line(x + Math.cos(a) * 10, y - 28 + Math.sin(a) * 4.5, x - Math.cos(a) * 10, y - 28 - Math.sin(a) * 4.5);
 }
 
@@ -2612,7 +2992,8 @@ function drawTerrace() {
 function drawSmoke() {
   for (const s of smoke) {
     const r = (5 + (1 - s.life) * 16) * s.k;
-    glow(MIST, s.x + Math.sin(s.life * 7) * 4, s.y - (1 - s.life) * 60, r, r, s.life * 0.6);
+    if (s.from.hid) continue;
+    glow(MIST, s.from.x + 25 * s.k + Math.sin(s.life * 7) * 4, s.from.y - 62 * s.k - (1 - s.life) * 60, r, r, s.life * 0.6);
   }
 }
 
@@ -2642,11 +3023,19 @@ function drawSnowman(s) {
   ctx.restore();
 }
 
-// What the person you follow can feel: threads of light to whatever is near.
+// What the person you follow can feel: threads of light to whatever is near,
+// and a red one to anybody they are at risk of running into.
 function drawSenses(p) {
+  for (const { who, danger } of p.sees) {
+    if (!onPiste(who)) continue;
+    ctx.strokeStyle = 'rgba(255,92,70,' + (0.3 + danger * 0.7) + ')';
+    ctx.lineWidth = 0.7 + danger;
+    line(p.x, p.y, who.x, who.y);
+    glow(RED_LIGHT, who.x, who.y, 11, 11, 0.4 + danger * 0.6);
+  }
   CONFIG.rays.forEach((ray, i) => {
     const a = p.mapAngle + ray, near = p.legsIn[i], d = (1 - near) * CONFIG.sight;
-    const { x, y } = ground(p.mapX + Math.sin(a) * d, p.mapY + Math.cos(a) * d);
+    const { x, y } = ground(p.mapX + Math.sin(a) * d, p.mapY + Math.cos(a) * d, p.face);
     ctx.strokeStyle = pale(0.12 + near * 0.6);
     ctx.lineWidth = 0.6;
     line(p.x, p.y, x, y);
@@ -2657,7 +3046,7 @@ function drawSenses(p) {
 // --- the person you are following ------------------------------------------
 
 const DOING = {
-  ski: p => (p.style < 0.35 ? 'Snowploughing' : p.style < 0.75 ? 'Linking turns on' : 'Carving') + ' ' + RUNS[p.run].name,
+  ski: p => p.style < 0.35 ? 'Snowploughing' : p.style < 0.75 ? 'Linking turns' : 'Carving',
   stop: () => 'Gliding to a stop', hurt: () => 'Waiting for mountain rescue', rescued: () => 'Riding down with rescue', fallen: () => 'Lying in the snow',
   lift: () => 'Riding the lift', queue: () => 'Queueing for the lift',
   cafe: () => 'Having a hot chocolate', view: () => 'Admiring the view',
@@ -2666,7 +3055,7 @@ const DOING = {
   gather: () => 'Waiting for friends at the top', meet: () => 'Waiting for friends by the lift',
   ready: () => 'Lining up with the group', go: () => 'About to set off with the group',
   halt: () => 'Pulling over', wait: () => 'Waiting for slower friends',
-  lunch: p => 'Lunch at ' + HUTS[p.run].name,
+  lunch: p => 'Lunch at ' + RUNS[p.run].hut.name,
   walk: p => p.then === 'idle' ? 'Having a wander' : p.then === 'resume' ? 'Back to the skiing'
     : p.then === 'ready' ? 'Lining up with the group' : 'Off to ' + PLANS[p.plan],
 };
@@ -2692,6 +3081,16 @@ function drawCard(p) {
   ctx.fillStyle = 'hsl(' + p.hue.toFixed(0) + ' 62% 66%)';
   disc(x + 22, y + 24, 5);
   say(p.name, x + 36, y + 24, 1, true);
+  if (onPiste(p)) {                             // which run, and how hard it is
+    const { name, grade } = RUNS[p.run], where = name + ', ' + grade;
+    ctx.font = "400 12px 'Noto Sans', system-ui, sans-serif";
+    const from = x + w - 16 - ctx.measureText(where).width;
+    say(where, from, y + 24, 0.85);
+    ctx.fillStyle = PAINT[grade];
+    ctx.strokeStyle = pale(0.9);
+    disc(from - 11, y + 24, 4);
+    ctx.stroke();
+  }
   say(DOING[p.state](p), x + 16, y + 47, 0.85);
   say(p.teacher ? 'Taught by ' + p.teacher : p.level[0].toUpperCase() + p.level.slice(1), x + 16, y + 67);
   const [first, ...rest] = p.friends.map(q => q.name), final = rest.pop();
@@ -2742,7 +3141,7 @@ function drawBrain(p, net, x, y, w, h, say) {
   for (let j = 0; j < H; j++) for (const k of open) {
     wire(x + w / 2, at(j, H), x + w, at(open.indexOf(k), open.length), hid[j] * genes[second + j * O + k]);
   }
-  for (let i = 0; i < I; i++) dot(x, at(i, I), input[i], 3);
+  for (let i = 0; i < I; i++) dot(x, at(i, I), input[i], I > 20 ? 2.6 : 3);
   for (let j = 0; j < H; j++) dot(x + w / 2, at(j, H), hid[j], 4);
   open.forEach((k, i) => {
     dot(x + w, at(i, open.length), k === chosen ? 1 : 0, 4.5);
@@ -2769,7 +3168,7 @@ function drawSky() {
   const tones = ['rgba(176,112,134,0.55)', 'rgba(140,90,126,0.65)', 'rgba(104,72,114,0.75)'];
   ranges.forEach((path, k) => {
     const shape = new Path2D();
-    shape.addPath(path, new DOMMatrix([width, 0, 0, height, -camera.x * 0.02 * (k + 1), lift * (2 + k)]));
+    shape.addPath(path, new DOMMatrix([width, 0, 0, height, (Math.sin(camera.yaw + k) - 1) * width * 0.045 * (k + 1), lift * (2 + k)]));
     const haze = ctx.createLinearGradient(0, height * (0.35 + k * 0.1), 0, height * (0.8 + k * 0.08));
     haze.addColorStop(0, tones[k]);
     haze.addColorStop(1, 'rgba(240,190,160,0.15)');     // each range sinks into mist
@@ -2795,7 +3194,7 @@ let painted = '', wasAt = '';
 
 function drawScenery(top, bottom, left, right) {
   // On the move it would be out of date at once, so paint straight to the screen.
-  const place = [camera.x, camera.y, camera.zoom].join();
+  const place = [camera.x, camera.y, camera.zoom, turns].join();
   const moving = place !== wasAt;
   wasAt = place;
   if (moving) {
@@ -2803,7 +3202,7 @@ function drawScenery(top, bottom, left, right) {
     paintScenery(top, bottom, left, right);
     return;
   }
-  const key = [camera.x, camera.y, camera.zoom, width, height, dpr].join();
+  const key = [camera.x, camera.y, camera.zoom, turns, width, height, dpr].join();
   if (key !== painted) {
     painted = key;
     if (spare.width !== canvas.width || spare.height !== canvas.height) {
@@ -2820,26 +3219,20 @@ function drawScenery(top, bottom, left, right) {
 }
 
 function paintScenery(top, bottom, left, right) {
-  const z = camera.zoom, inside = allSnow(top, left, right);
+  const z = camera.zoom, back = SIN_PITCH / 0.39;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  if (!inside) drawSky();
+  drawSky();
   look();
-  if (!inside) {
-    glow(GOLD_LIGHT, SUMMIT.x, SUMMIT.y + 60, 1900, 1500, 0.55);     // the light behind the summit
-    const plain = ctx.createLinearGradient(0, -1300, 0, -100);        // the valley, lost in mist
-    plain.addColorStop(0, 'rgba(214,158,158,0)');
-    plain.addColorStop(0.3, 'rgba(172,132,160,0.85)');
-    plain.addColorStop(0.6, PLAIN);
-    plain.addColorStop(1, PLAIN);
-    ctx.fillStyle = plain;
-    ctx.fillRect(left, Math.max(top, -1300), right - left, Math.max(0, bottom - Math.max(top, -1300)));
-  } else {
-    ctx.fillStyle = PLAIN;
-    ctx.fillRect(left, top, right - left, bottom - top);
-  }
-  ctx.fillStyle = snowPattern();
-  if (inside) ctx.fillRect(left, top, right - left, Math.min(bottom, FOOT) - top);
-  else ctx.fill(outline);
+  glow(GOLD_LIGHT, SUMMIT.x, SUMMIT.y + 60, 1900, 1500, 0.55);       // the light behind the summit
+  const plain = ctx.createLinearGradient(0, -1500 * back, 0, -300 * back);   // the valley, lost in mist
+  plain.addColorStop(0, 'rgba(214,158,158,0)');
+  plain.addColorStop(0.3, 'rgba(172,132,160,0.85)');
+  plain.addColorStop(0.6, PLAIN);
+  plain.addColorStop(1, PLAIN);
+  ctx.fillStyle = plain;
+  const from = Math.max(top, -1500 * back);
+  if (bottom > from) ctx.fillRect(left, from, right - left, bottom - from);
+  drawEarth();
   if (bottom > VILLAGE.y) {                   // dusk gathers in the foreground
     const low = ctx.createLinearGradient(0, VILLAGE.y - 60, 0, VILLAGE.y + 900);
     low.addColorStop(0, 'rgba(66,52,104,0)');
@@ -2847,20 +3240,26 @@ function paintScenery(top, bottom, left, right) {
     ctx.fillStyle = low;
     ctx.fillRect(left, VILLAGE.y - 60, right - left, bottom - VILLAGE.y + 60);
   }
-  ctx.lineCap = ctx.lineJoin = 'round';
-  ctx.lineWidth = Math.max(1.4, 0.7 / z);
-  ctx.strokeStyle = pale(z < 0.4 ? 0.16 : 0.3);
-  const first = Math.floor((top - SUMMIT.y) / STRETCH) - 1, last = (bottom - SUMMIT.y) / STRETCH;
-  for (let i = Math.max(0, first); i <= last; i++) if (ripples[i]) ctx.stroke(ripples[i]);
   if (z >= FAR) return;
-  for (let b = Math.max(0, row(top)); b <= row(bottom); b++) {
-    drawLogs(b);
-    for (const t of treeRows[b] || []) if (t.x > left && t.x < right) drawTree(t);
-  }
+  for (const l of logs) if (!l.mid.hid) drawLog(l);
+  if (!earthwork) for (const t of treesIn(top, bottom, left, right)) drawTree(t);
 }
 
-function drawLogs(b) {
-  for (const { a, b: e } of logRows[b] || []) {
+// The trees in sight, furthest first. Where each is in the view is worked out
+// again only when the mountain has been turned.
+function treesIn(top, bottom, left, right) {
+  const found = [];
+  for (const t of trees) {
+    if (t.at !== turns) { Object.assign(t, view(t.w)); t.at = turns; t.hid = null; }
+    if (t.x < left || t.x > right || t.y < top || t.y > bottom) continue;
+    if (t.hid === null) t.hid = hidden(t.w);
+    if (!t.hid) found.push(t);
+  }
+  return found.sort((a, b) => a.y - b.y);
+}
+
+function drawLog({ a, b: e }) {
+  {
     ctx.lineCap = 'round';
     ctx.strokeStyle = dusk(0.2);
     ctx.lineWidth = 7;
@@ -2888,15 +3287,54 @@ function drawAir(now, top, bottom) {
 function drawGlints(now, top, bottom, left, right) {
   ctx.fillStyle = CREAM;
   const r = Math.max(0.55, 0.7 / camera.zoom);
-  for (const g of glints) {
+  for (const { w, n, phase } of glints) {
+    if (facing(n) < 0.25) continue;
+    const g = view(w);
     if (g.y < top || g.y > bottom || g.x < left || g.x > right) continue;
-    const s = Math.sin(now / 900 + g.phase);
+    const s = Math.sin(now / 900 + phase);
     if (s < 0.55) continue;
     ctx.globalAlpha = (s - 0.55) * 2;
     ctx.fillRect(g.x - r, g.y - r * 0.35, r * 2, r * 0.7);
     ctx.fillRect(g.x - r * 0.35, g.y - r, r * 0.7, r * 2);
   }
   ctx.globalAlpha = 1;
+}
+
+// The name of each run beside it, as on a piste map, until you are close enough
+// to see the marker poles instead.
+function drawLabels() {
+  const z = camera.zoom, alpha = Math.min(1, (1.5 - z) * 2.5), size = (width < 620 ? 10 : 11.5) / z;
+  if (alpha <= 0) return;
+  ctx.font = '500 ' + size + "px 'Noto Sans', system-ui, sans-serif";
+  ctx.textBaseline = 'middle';
+  for (const { run, x, y, hid } of LABELS) {
+    if (hid) continue;
+    const w = ctx.measureText(run.name).width, h = size * 1.75;
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = 'rgba(36,31,66,0.72)';
+    ctx.beginPath();
+    ctx.roundRect(x - w / 2 - size * 1.15, y - h / 2, w + size * 1.95, h, h / 2);
+    ctx.fill();
+    ctx.fillStyle = PAINT[run.grade];
+    ctx.strokeStyle = CREAM;
+    ctx.lineWidth = size * 0.09;
+    disc(x - w / 2 - size * 0.42, y, size * 0.36);
+    ctx.stroke();
+    ctx.fillStyle = CREAM;
+    ctx.fillText(run.name, x - w / 2 + size * 0.2, y + size * 0.05);
+  }
+  ctx.globalAlpha = 1;
+  ctx.textBaseline = 'alphabetic';
+}
+
+function drawPole(p) {
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = '#4a3a5c';
+  ctx.lineWidth = 0.9;
+  line(p.x, p.y, p.x, p.y - 15);
+  ctx.strokeStyle = p.pole;
+  ctx.lineWidth = 2.4;
+  line(p.x, p.y - 15, p.x, p.y - 10.5);
 }
 
 function drawFlakes(now) {
@@ -2950,35 +3388,38 @@ function draw(now = performance.now()) {
 
   // Everything standing on the snow, furthest up the hill first.
   const things = [];
-  for (let b = Math.max(0, row(top)); z >= FAR && b <= row(bottom); b++) {
-    drawLogs(b);
-    for (const t of treeRows[b] || []) {
-      if (t.x < left || t.x > right) continue;
+  if (z >= FAR) {
+    for (const l of logs) if (!l.mid.hid && l.mid.y > top - 60 && l.mid.y < bottom + 60) drawLog(l);
+    for (const t of treesIn(top, bottom + 50 , left, right)) {
       shadow(t.x, t.y, t.r * 3.6, t.r * 0.8);
       things.push(t);
     }
+    for (const p of poles) if (!p.hid && p.y > top && p.y < bottom && p.x > left && p.x < right) things.push(p);
   }
-  for (const s of world.snowmen) things.push({ ...s, ...ground(s.x, s.y) });
-  things.push(...world.sleds);
+  for (const s of world.snowmen) {
+    const w = spot(s.x, s.y, s.face);
+    if (!hidden(w)) things.push({ ...s, ...view(w), snowman: true });
+  }
+  things.push(...world.sleds.filter(s => !s.hid));
   const aloft = [];
   for (const p of people) {
-    if (indoors(p) || p.state === 'rescued' || p.y < top || p.y > bottom || p.x < left || p.x > right) continue;
+    if (indoors(p) || p.hid || p.state === 'rescued' || p.y < top || p.y > bottom || p.x < left || p.x > right) continue;
     (p.state === 'lift' ? aloft : things).push(p);
   }
-  if (z >= FAR * 0.6) things.push(...world.deer);
-  if (z >= FAR) things.push(...world.marmots);
-  for (const house of HOUSES) if (house.y > top - 60 && house.y < bottom + 80) things.push({ y: house.y, house });
-  things.push({ y: LIFT_BASE.y - 16, base: true }, { y: LIFT_TOP.y - 16, summit: true });
+  if (z >= FAR * 0.6) things.push(...world.deer.filter(d => !d.hid));
+  if (z >= FAR) things.push(...world.marmots.filter(q => !q.hid));
+  for (const house of HOUSES) if (!house.hid && house.y > top - 60 && house.y < bottom + 80) things.push({ y: house.y, house });
+  for (const s of STATIONS) if (!s.hid) things.push({ y: s.y - 16, stop: s });
   things.sort((a, b) => a.y - b.y);
   for (const t of things) {
-    if (t.r) drawTree(t);
+    if (t.tone !== undefined) drawTree(t);
+    else if (t.pole) drawPole(t);
     else if (t.name) drawPerson(t);
     else if (t.sled) drawSled(t);
     else if (t.deer) drawDeer(t);
     else if (t.marmot) drawMarmot(t);
     else if (t.house) drawHouse(t.house);
-    else if (t.base) drawStation(LIFT_BASE.x, LIFT_BASE.y);
-    else if (t.summit) drawStation(LIFT_TOP.x, LIFT_TOP.y);
+    else if (t.stop) drawStation(t.stop);
     else drawSnowman(t);
   }
   drawSmoke();
@@ -2986,16 +3427,18 @@ function draw(now = performance.now()) {
   for (const p of aloft) drawPerson(p);
 
   ctx.fillStyle = CREAM;
-  for (const b of world.balls) disc(b.x, b.y - 6 - Math.sin(Math.PI * b.t) * 16, 1.8);
+  for (const b of world.balls) if (!b.hid) disc(b.x, b.y - 6 - Math.sin(Math.PI * b.t) * 16, 1.8);
   for (const p of puffs) {
     const r = 3 + (1 - p.life) * 7;
-    glow(WHITE_LIGHT, p.x, p.y, r, r, p.life);
+    const g = view(p.w);
+    glow(WHITE_LIGHT, g.x + p.x, g.y + p.y, r, r, p.life);
   }
   drawAir(now, top, bottom);
+  drawLabels();
   if (followed && z > FAR) {               // their name, and their friends' names
     ctx.textAlign = 'center';
     for (const p of [followed, ...followed.friends]) {
-      if (indoors(p) || p.state === 'rescued') continue;
+      if (indoors(p) || p.hid || p.state === 'rescued') continue;
       ctx.globalAlpha = p === followed ? 1 : 0.62;
       ctx.fillStyle = DEEP;
       ctx.font = (p === followed ? '500 6.5px' : '400 5px') + " 'Noto Sans', system-ui, sans-serif";
@@ -3025,28 +3468,30 @@ function remember() {
   for (const p of people) {
     const o = p.was = p.was || {};
     for (const k of BLEND) o[k] = p[k] || 0;
+    o.face = p.face;
   }
   for (const b of movers()) b.was = { x: b.x, y: b.y };
-  world.liftWas = world.liftAt;
+  for (const lift of world.lifts) lift.was = lift.at;
 }
 function blended(f, show) {
   const moved = [], back = 1 - f;
   const shift = (o, k, was) => { moved.push(o, k, o[k]); o[k] -= (o[k] - was) * back; };
   for (const p of people) {
     // Someone hopping on to a chair really does jump, so leave that alone.
-    if (!p.was || Math.abs(p.x - p.was.x) + Math.abs(p.y - p.was.y) > 40) continue;
+    if (!p.was || Math.abs(p.x - p.was.x) + Math.abs(p.y - p.was.y) > 40 || p.face !== p.was.face) continue;
     for (const k of BLEND) shift(p, k, p.was[k]);
   }
   for (const b of movers()) if (b.was) { shift(b, 'x', b.was.x); shift(b, 'y', b.was.y); }
-  if (world.liftWas <= world.liftAt) shift(world, 'liftAt', world.liftWas);
+  for (const lift of world.lifts) if (lift.was <= lift.at) shift(lift, 'at', lift.was);
   // From here until they are put back, places are in the view, not on the map.
   const place = o => {
-    const g = ground(o.x, o.y);
+    const w = spot(o.x, o.y, o.face), g = view(w);
+    o.hid = hidden(w);
     moved.push(o, 'x', o.x, o, 'y', o.y);
     if (o.name || o.sled) {
       o.mapX = o.x; o.mapY = o.y; o.mapAngle = o.angle;
       moved.push(o, 'angle', o.angle);
-      o.angle = heading(o.x, o.y, o.angle, g);
+      o.angle = heading(o.x, o.y, o.angle, g, o.face);
       o.seen = g;
     }
     o.x = g.x; o.y = g.y;
@@ -3079,6 +3524,7 @@ function frame(now) {
     puffs = puffs.filter(p => p.life > 0);
     smoke = smoke.filter(s => s.life > 0);
   }
+  steer(dt);
   blended(owed / DT, () => {
     moveCamera(dt);
     draw(now);
@@ -3088,11 +3534,14 @@ function frame(now) {
 }
 
 addEventListener('resize', resize);
+aim(0.25, camera.pitch);
 resize();
 // Start with the day already under way: some skiing, some on the lift.
-people.slice(0, 28).forEach((p, i) => {
+people.slice(0, 45).forEach((p, i) => {
   p.state = 'ski';
-  p.run = p.plan = i % 3;
+  p.run = pickRun(p, i % 3, rng);
+  p.plan = RUNS[p.run].kind;
+  p.face = RUNS[p.run].face;
   p.y = 200 + rng() * (L - 700);
   p.x = laneX(p.run, p.y);
   p.speed = 60;
@@ -3100,23 +3549,24 @@ people.slice(0, 28).forEach((p, i) => {
   p.stopAt = STOPS[p.run].filter(s => s.y < p.y).length;
   p.grace = 1;
 });
-let boarding = 28;
-for (let i = 0; i < CHAIRS; i++) {
-  if (!chairPlace(world, i).up || rng() < 0.35) continue;
-  for (let k = 0; k < 2 && boarding < 54; k++) {
+let boarding = 45;
+for (let i = 0; i < CHAIRS; i++) for (const lift of world.lifts) {
+  if (!chairPlace(lift, i).up || rng() < 0.6) continue;
+  for (let k = 0; k < 2 && boarding < 90; k++) {
     const p = people[boarding++];
     p.state = 'lift';
     p.plan = RIDE;
-    world.chairs[i].push(p);
+    p.face = lift.face;
+    lift.chairs[i].push(p);
   }
 }
 for (let i = 0; i < 240; i++) tick();
 puffs = [];
 smoke = smoke.slice(-4);
-if (matchMedia('(prefers-reduced-motion: reduce)').matches) Object.assign(camera, whole());
+if (matchMedia('(prefers-reduced-motion: reduce)').matches) { Object.assign(camera, whole()); admiring = false; }
 else {
   // Open at the top of the lift, then pull back to show the whole mountain.
-  Object.assign(camera, { ...ground(40, 40), zoom: Math.max(2.2, widest) });
+  Object.assign(camera, { ...ground(40, 40, 0), zoom: Math.max(2.2, widest) });
   setTimeout(() => { if (!hint.classList.contains('gone') && !followed) glideTo(whole(), 7); }, 3500);
 }
 setTimeout(() => hint.classList.add('gone'), 16000);
