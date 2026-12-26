@@ -96,6 +96,12 @@ Turn the mountain, zoom in and follow people; there is nothing to control.
   deer follow a few simple rules, not nets, and keep clear of skiers.
 - **Mountain rescue.** Hit three trees in one run and that face's snowmobile
   comes up from the village to fetch you down to the café.
+- **Sound.** Off until asked for. Wind, lift hum, skis and marmots are all generated
+  with Web Audio from what is on the screen, so there are no audio files.
+- **Explains itself.** "How each skier works" opens a short article on the page. If
+  the nets' sizes or senses change, change it too.
+- **Held back until something shows.** The scripts sit in `text/plain` tags until the
+  loading screen has been drawn, then a small loader runs them.
 - **TensorFlow.js, on the CPU.** Every brain goes through in one batched
   multiplication. Nets this small spend longer travelling to a GPU than they save
   there. The bundle holds only the five operations used (Apache 2.0).
